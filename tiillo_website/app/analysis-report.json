@@ -1,0 +1,44 @@
+{
+  "timestamp": "2025-09-14T16:13:45.509Z",
+  "totalIssues": 4,
+  "severityBreakdown": {
+    "critical": 0,
+    "high": 3,
+    "medium": 1,
+    "low": 0
+  },
+  "issues": [
+    {
+      "category": "API Routes",
+      "issue": "Missing route: /api/candidat/profil/test",
+      "severity": "high",
+      "status": "missing",
+      "description": "Route /api/candidat/profil/test n'existe pas",
+      "solution": "Créer la route /api/candidat/profil/test"
+    },
+    {
+      "category": "API Routes",
+      "issue": "Missing route: /api/etablissement/profil/test",
+      "severity": "high",
+      "status": "missing",
+      "description": "Route /api/etablissement/profil/test n'existe pas",
+      "solution": "Créer la route /api/etablissement/profil/test"
+    },
+    {
+      "category": "Business Logic",
+      "issue": "Matching system missing",
+      "severity": "high",
+      "status": "missing",
+      "description": "Système de matching non implémenté",
+      "solution": "Implémenter l'algorithme de matching candidat-offre"
+    },
+    {
+      "category": "Business Logic",
+      "issue": "No evaluations data",
+      "severity": "medium",
+      "status": "partial",
+      "description": "Aucune évaluation en base de données",
+      "solution": "Ajouter des données d'évaluation de test"
+    }
+  ]
+}

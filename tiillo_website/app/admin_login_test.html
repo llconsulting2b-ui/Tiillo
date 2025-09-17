@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Admin Login</title>
+</head>
+<body>
+    <script>
+        // Simuler la connexion admin
+        localStorage.setItem('adminSession', 'true');
+        localStorage.setItem('adminId', 'admin_tiillo_001');
+        
+        // Rediriger vers le dashboard admin
+        window.location.href = 'http://localhost:3000/admin/dashboard';
+    </script>
+    <p>Connexion admin en cours...</p>
+</body>
+</html>

@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Admin Session Setup</title>
+</head>
+<body>
+    <h1>Configuration de la session admin...</h1>
+    <script>
+        localStorage.setItem('adminSession', 'true');
+        localStorage.setItem('adminId', 'admin_tiillo_001');
+        
+        setTimeout(() => {
+            window.location.href = '/admin/dashboard';
+        }, 1000);
+    </script>
+</body>
+</html>

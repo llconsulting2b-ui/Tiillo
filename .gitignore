@@ -1,0 +1,30 @@
+# macOS
+.DS_Store
+
+# Node / Next.js
+node_modules/
+.next/
+
+# Env & local config
+.env
+.env.local
+.env.*
+!.env.example
+!.env.local.example
+
+# Yarn
+.yarn/
+.pnp.*
+yarn-error.log
+
+# Build artifacts
+out/
+pm-debug.log*
+log.txt
+
+# Prisma
+prisma/dev.db
+
+# Misc
+/tmp/
+coverage/

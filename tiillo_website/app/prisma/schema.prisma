@@ -1,0 +1,885 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-arm64-openssl-3.0.x"]
+}
+
+datasource db {
+    provider = "postgresql"
+    url      = env("DATABASE_URL")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id                           String               @id @default(cuid())
+  name                         String?
+  email                        String               @unique
+  password                     String
+  firstName                    String?
+  lastName                     String?
+  emailVerified                DateTime?
+  image                        String?
+  role                         String               @default("user")
+  createdAt                    DateTime             @default(now())
+  updatedAt                    DateTime             @updatedAt
+  accommodationUnits           AccommodationUnit[]  @relation("RecruiterAccommodations")
+  accounts                     Account[]
+  actionLogs                   ActionLog[]          @relation("ActionLogs")
+  candidateProfile             CandidateProfile?
+  completenessScores           CompletenessScore[]  @relation("CompletenessScores")
+  complianceDocuments          ComplianceDocument[] @relation("ComplianceDocuments")
+  candidateContracts           Contract[]           @relation("CandidateContracts")
+  recruiterContracts           Contract[]           @relation("RecruiterContracts")
+  contractNotes                ContractNote[]
+  candidateConversations       Conversation[]       @relation("CandidateConversations")
+  recruiterConversations       Conversation[]       @relation("RecruiterConversations")
+  detailedAnalytics            DetailedAnalytics[]  @relation("DetailedAnalytics")
+  evaluationsReceived          Evaluation[]         @relation("EvaluatedReviews")
+  evaluationsGiven             Evaluation[]         @relation("EvaluatorReviews")
+  candidateEvaluationReminders EvaluationReminder[] @relation("CandidateEvaluationReminders")
+  recruiterEvaluationReminders EvaluationReminder[] @relation("RecruiterEvaluationReminders")
+  applications                 JobApplication[]
+  jobKits                      JobKit[]             @relation("RecruiterJobKits")
+  jobOffers                    JobOffer[]
+  candidateMatches             Match[]              @relation("CandidateMatches")
+  mediaAssets                  MediaAsset[]         @relation("MediaAssets")
+  messages                     Message[]
+  notifications                Notification[]       @relation("Notifications")
+  recruiterProfile             RecruiterProfile?
+  reviews                      Review[]
+  sessions                     Session[]
+  subscriptions                Subscription[]
+  teamMemberships              TeamMember[]         @relation("TeamMembers")
+  memberOfTeams                TeamMember[]         @relation("MemberOf")
+  verificationRecords          VerificationRecord[] @relation("VerificationRecords")
+}
+
+model CandidateProfile {
+  id               String                      @id @default(cuid())
+  userId           String                      @unique
+  phone            String?
+  dateOfBirth      DateTime?
+  gender           String?
+  address          String?
+  city             String?
+  postalCode       String?
+  experience       String?
+  skills           String[]
+  languages        Json?
+  availability     String?
+  workType         String[]
+  desiredPositions String[]                    // Legacy field - will be migrated to CandidateDesiredPosition
+  desiredSalary    Float?
+  cv               String?
+  isActive         Boolean                     @default(true)
+  isVerified       Boolean                     @default(false)
+  rating           Float?                      @default(0)
+  totalReviews     Int                         @default(0)
+  createdAt        DateTime                    @default(now())
+  updatedAt        DateTime                    @updatedAt
+  user             User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviews          Review[]                    @relation("CandidateReviews")
+  desiredPositionIds CandidateDesiredPosition[] @relation("desiredPositionIds")
+}
+
+model RecruiterProfile {
+  id                   String              @id @default(cuid())
+  userId               String              @unique
+  companyName          String
+  companyType          String
+  siret                String?
+  phone                String?
+  address              String?
+  city                 String?
+  postalCode           String?
+  website              String?
+  description          String?
+  logo                 String?
+  establishmentPhotos  String[]
+  hasAccommodation     Boolean             @default(false)
+  accommodationDetails String?
+  accommodationPhotos  String[]
+  hasTransport         Boolean             @default(false)
+  hasMeals             Boolean             @default(false)
+  hasUniform           Boolean             @default(false)
+  hasTraining          Boolean             @default(false)
+  benefits             String[]
+  workEnvironment      String?
+  teamSize             Int?
+  cityInfo             String?
+  nearbyAttractions    String[]
+  publicTransport      String?
+  siretValidated       Boolean             @default(false)
+  siretData            Json?
+  isVerified           Boolean             @default(false)
+  rating               Float?              @default(0)
+  totalReviews         Int                 @default(0)
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+
+  user                 User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviews              Review[]            @relation("RecruiterReviews")
+}
+
+model JobKit {
+  id                   String           @id @default(cuid())
+  recruiterId          String
+  position             String           // Legacy field - will be migrated to positionId
+  positionId           String?
+  title                String
+  description          String?
+  workspacePhotos      String[]
+  toolsPhotos          String[]
+  dailyTasks           String[]
+  weeklyTasks          String[]
+  specialTasks         String[]
+  requiredSkills       String[]
+  preferredSkills      String[]
+  physicalRequirements String?
+  workingHours         String?
+  dresscode            String?
+  providedEquipment    String[]
+  requiredEquipment    String[]
+  trainingProvided     String?
+  careerProgression    String?
+  mentorship           Boolean          @default(false)
+  seasonalRequirements String?
+  languageRequirements String[]
+  isActive             Boolean          @default(true)
+  isTemplate           Boolean          @default(false)
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+  recruiter            User             @relation("RecruiterJobKits", fields: [recruiterId], references: [id], onDelete: Cascade, map: "JobKit_recruiter_fkey")
+  positionRef          Position?        @relation(fields: [positionId], references: [id])
+  jobOffers            JobOffer[]
+
+  @@index([recruiterId, position])
+  @@index([positionId])
+}
+
+model AccommodationUnit {
+  id                 String                  @id @default(cuid())
+  recruiterId        String
+  name               String
+  type               String                  // appartement, maison, villa, chambre, studio
+  capacity           Int
+  photos             String[]                // Photos générales de l'hébergement
+  description        String?
+  surface            Int?
+  address            String?
+  distanceFromWork   Int?
+  transportInfo      String?
+  isAvailable        Boolean                 @default(true)
+  monthlyRent        Float?
+  deposit            Float?
+  minStayMonths      Int?
+  maxStayMonths      Int?
+  availableFrom      DateTime?
+  availableUntil     DateTime?
+  
+  // Nouvelles propriétés pour le système complexe
+  numberOfRooms      Int?                    // Nombre de chambres (null pour types simples)
+  hasCommonArea      Boolean                 @default(false)
+  
+  // Équipements généraux (hérités de l'ancien système)
+  hasKitchen         Boolean                 @default(false)
+  hasPrivateBathroom Boolean                 @default(false)
+  hasWifi            Boolean                 @default(true)
+  hasAirConditioning Boolean                 @default(false)
+  hasHeating         Boolean                 @default(true)
+  hasBalcony         Boolean                 @default(false)
+  hasParking         Boolean                 @default(false)
+  cleaningIncluded   Boolean                 @default(false)
+  linensProvided     Boolean                 @default(false)
+  utilitiesIncluded  Boolean                 @default(true)
+  smokingAllowed     Boolean                 @default(false)
+  petsAllowed        Boolean                 @default(false)
+  guestsAllowed      Boolean                 @default(false)
+  
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
+  
+  // Relations
+  recruiter          User                    @relation("RecruiterAccommodations", fields: [recruiterId], references: [id], onDelete: Cascade, map: "AccommodationUnit_recruiter_fkey")
+  rooms              AccommodationRoom[]     @relation("AccommodationRooms")
+  commonArea         AccommodationCommonArea? @relation("AccommodationCommonArea")
+  otherSpaces        AccommodationOtherSpace[] @relation("AccommodationOtherSpaces")
+
+  @@index([recruiterId, type, isAvailable])
+}
+
+model AccommodationRoom {
+  id                    String                @id @default(cuid())
+  accommodationId       String
+  name                  String                @default("Chambre")
+  roomNumber            Int
+  photos                String[]              // Photos spécifiques à cette chambre
+  description           String?
+  
+  // Équipements de couchage
+  singleBed             Int                   @default(0)
+  doubleBed             Int                   @default(0)
+  queenBed              Int                   @default(0)
+  kingBed               Int                   @default(0)
+  twinBeds              Int                   @default(0)
+  bunkBed               Int                   @default(0)
+  sofaBed               Int                   @default(0)
+  babyBed               Int                   @default(0)
+  extraMattress         Int                   @default(0)
+  
+  // Confort général
+  airConditioning       Boolean               @default(false)
+  fan                   Boolean               @default(false)
+  floorHeating          Boolean               @default(false)
+  radiator              Boolean               @default(false)
+  extraBedding          Boolean               @default(false)
+  blackoutCurtains      Boolean               @default(false)
+  safe                  Boolean               @default(false)
+  desk                  Boolean               @default(false)
+  armchair              Boolean               @default(false)
+  coffeeTable           Boolean               @default(false)
+  bedsideLamp           Boolean               @default(false)
+  closet                Boolean               @default(false)
+  hangingRail           Boolean               @default(false)
+  mirror                Boolean               @default(false)
+  alarmClock            Boolean               @default(false)
+  
+  // Salle de bain
+  privateBathroom       Boolean               @default(false)
+  shower                Boolean               @default(false)
+  bathtub               Boolean               @default(false)
+  jacuzziBathtub        Boolean               @default(false)
+  washbasin             Boolean               @default(false)
+  toilet                Boolean               @default(false)
+  hairDryer             Boolean               @default(false)
+  magnifyingMirror      Boolean               @default(false)
+  towels                Boolean               @default(false)
+  bathrobes             Boolean               @default(false)
+  toiletries            Boolean               @default(false)
+  
+  // Multimédia & technologie
+  television            Boolean               @default(false)
+  smartTV               Boolean               @default(false)
+  landlinePhone         Boolean               @default(false)
+  wifi                  Boolean               @default(true)
+  bluetoothSpeaker      Boolean               @default(false)
+  usbOutlets            Boolean               @default(false)
+  wirelessCharger       Boolean               @default(false)
+  
+  // Équipements de restauration
+  miniBar               Boolean               @default(false)
+  refrigerator          Boolean               @default(false)
+  kettle                Boolean               @default(false)
+  coffeemaker           Boolean               @default(false)
+  teaCoffeeProvided     Boolean               @default(false)
+  basicDishware         Boolean               @default(false)
+  microwave             Boolean               @default(false)
+  
+  // Sécurité
+  smokeDetector         Boolean               @default(false)
+  carbonMonoxideDetector Boolean              @default(false)
+  fireExtinguisher      Boolean               @default(false)
+  electronicLock        Boolean               @default(false)
+  doorPeephole          Boolean               @default(false)
+  securityChain         Boolean               @default(false)
+  
+  // Options premium/luxe
+  privateBalcony        Boolean               @default(false)
+  seaView               Boolean               @default(false)
+  mountainView          Boolean               @default(false)
+  gardenView            Boolean               @default(false)
+  privatePool           Boolean               @default(false)
+  privateSauna          Boolean               @default(false)
+  fireplace             Boolean               @default(false)
+  library               Boolean               @default(false)
+  artworks              Boolean               @default(false)
+  butlerService         Boolean               @default(false)
+  
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+  accommodation         AccommodationUnit     @relation("AccommodationRooms", fields: [accommodationId], references: [id], onDelete: Cascade)
+
+  @@index([accommodationId])
+}
+
+model AccommodationCommonArea {
+  id                    String                @id @default(cuid())
+  accommodationId       String                @unique
+  name                  String                @default("Espace commun")
+  photos                String[]
+  description           String?
+  
+  // Équipements de l'espace commun
+  livingRoom            Boolean               @default(false)
+  diningRoom            Boolean               @default(false)
+  kitchen               Boolean               @default(false)
+  fullKitchen           Boolean               @default(false)
+  refrigerator          Boolean               @default(false)
+  microwave             Boolean               @default(false)
+  oven                  Boolean               @default(false)
+  dishwasher            Boolean               @default(false)
+  cookingUtensils       Boolean               @default(false)
+  
+  // Confort et divertissement
+  television            Boolean               @default(false)
+  wifi                  Boolean               @default(true)
+  airConditioning       Boolean               @default(false)
+  heating               Boolean               @default(false)
+  fireplace             Boolean               @default(false)
+  soundSystem           Boolean               @default(false)
+  gameConsole           Boolean               @default(false)
+  books                 Boolean               @default(false)
+  boardGames            Boolean               @default(false)
+  
+  // Services
+  washingMachine        Boolean               @default(false)
+  dryer                 Boolean               @default(false)
+  ironingBoard          Boolean               @default(false)
+  cleaningSupplies      Boolean               @default(false)
+  
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+  accommodation         AccommodationUnit     @relation("AccommodationCommonArea", fields: [accommodationId], references: [id], onDelete: Cascade)
+}
+
+model AccommodationOtherSpace {
+  id                    String                @id @default(cuid())
+  accommodationId       String
+  name                  String
+  spaceType             String                // "balcony", "terrace", "garden", "pool", "sauna", "gym", etc.
+  photos                String[]
+  description           String?
+  
+  // Équipements spécifiques selon le type
+  equipment             Json                  // Stockage flexible des équipements selon le type d'espace
+  
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+  accommodation         AccommodationUnit     @relation("AccommodationOtherSpaces", fields: [accommodationId], references: [id], onDelete: Cascade)
+
+  @@index([accommodationId, spaceType])
+}
+
+model JobOffer {
+  id                         String           @id @default(cuid())
+  title                      String
+  position                   String           // Legacy field - will be migrated to positionId
+  positionId                 String?
+  category                   String
+  description                String
+  requirements               String?
+  contractType               String
+  salary                     String?
+  location                   String
+  startDate                  DateTime?
+  endDate                    DateTime?
+  positionPhotos             String[]
+  workToolsPhotos            String[]
+  workEnvironmentDescription String?
+  benefits                   String[]
+  workSchedule               String?
+  dresscode                  String?
+  physicalRequirements       String?
+  languages                  String[]
+  includesAccommodation      Boolean          @default(false)
+  accommodationDescription   String?
+  jobKitId                   String?
+  isUrgent                   Boolean          @default(false)
+  isActive                   Boolean          @default(true)
+  moderationStatus           String           @default("pending") // pending, approved, rejected
+  moderationNotes            String?
+  moderatedAt                DateTime?
+  moderatedBy                String?
+  viewCount                  Int              @default(0)
+  applicationCount           Int              @default(0)
+  createdAt                  DateTime         @default(now())
+  updatedAt                  DateTime         @updatedAt
+  recruiterId                String
+  contracts                  Contract[]
+  conversations              Conversation[]
+  applications               JobApplication[]
+  jobKit                     JobKit?          @relation(fields: [jobKitId], references: [id])
+  positionRef                Position?        @relation(fields: [positionId], references: [id])
+  recruiter                  User             @relation(fields: [recruiterId], references: [id], onDelete: Cascade)
+  matches                    Match[]
+}
+
+model JobApplication {
+  id          String    @id @default(cuid())
+  message     String?
+  status      String    @default("pending")
+  appliedAt   DateTime  @default(now())
+  respondedAt DateTime?
+  candidateId String
+  jobOfferId  String
+  candidate   User      @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  jobOffer    JobOffer  @relation(fields: [jobOfferId], references: [id], onDelete: Cascade)
+
+  @@unique([candidateId, jobOfferId])
+}
+
+model Match {
+  id          String   @id @default(cuid())
+  score       Float
+  status      String   @default("pending")
+  createdAt   DateTime @default(now())
+  candidateId String
+  jobOfferId  String
+  candidate   User     @relation("CandidateMatches", fields: [candidateId], references: [id])
+  jobOffer    JobOffer @relation(fields: [jobOfferId], references: [id])
+
+  @@unique([candidateId, jobOfferId])
+}
+
+model Review {
+  id          String            @id @default(cuid())
+  rating      Int
+  comment     String?
+  type        String
+  isPublic    Boolean           @default(true)
+  createdAt   DateTime          @default(now())
+  reviewerId  String
+  candidateId String?
+  recruiterId String?
+  candidate   CandidateProfile? @relation("CandidateReviews", fields: [candidateId], references: [id])
+  recruiter   RecruiterProfile? @relation("RecruiterReviews", fields: [recruiterId], references: [id])
+  reviewer    User              @relation(fields: [reviewerId], references: [id])
+}
+
+model Evaluation {
+  id             String   @id @default(cuid())
+  contractId     String
+  evaluatorId    String
+  evaluatedId    String
+  type           String
+  criteria       Json
+  overallRating  Float
+  comment        String
+  wouldRecommend Boolean
+  strengths      String[]
+  improvements   String[]
+  isPublic       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  contract       Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  evaluated      User     @relation("EvaluatedReviews", fields: [evaluatedId], references: [id], onDelete: Cascade)
+  evaluator      User     @relation("EvaluatorReviews", fields: [evaluatorId], references: [id], onDelete: Cascade)
+
+  @@unique([contractId, evaluatorId, type])
+  @@index([evaluatedId, type])
+}
+
+model EvaluationReminder {
+  id                 String    @id @default(cuid())
+  contractId         String    @unique
+  candidateId        String
+  recruiterId        String
+  contractEndDate    DateTime
+  remindersSent      Int       @default(0)
+  lastReminderDate   DateTime?
+  candidateEvaluated Boolean   @default(false)
+  recruiterEvaluated Boolean   @default(false)
+  isBlocked          Boolean   @default(false)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+  candidate          User      @relation("CandidateEvaluationReminders", fields: [candidateId], references: [id], onDelete: Cascade)
+  contract           Contract  @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  recruiter          User      @relation("RecruiterEvaluationReminders", fields: [recruiterId], references: [id], onDelete: Cascade)
+}
+
+model Subscription {
+  id        String    @id @default(cuid())
+  type      String
+  userType  String
+  price     Float
+  currency  String    @default("EUR")
+  interval  String
+  status    String    @default("active")
+  startDate DateTime  @default(now())
+  endDate   DateTime?
+  stripeId  String?
+  features  Json
+  userId    String
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Analytics {
+  id       String   @id @default(cuid())
+  date     DateTime @default(now())
+  metric   String
+  value    Int
+  metadata Json?
+
+  @@unique([date, metric])
+}
+
+model AdminAction {
+  id         String   @id @default(cuid())
+  adminId    String
+  action     String
+  targetId   String
+  targetType String
+  reason     String?
+  createdAt  DateTime @default(now())
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Contact {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  company   String?
+  subject   String
+  message   String
+  userType  String
+  status    String   @default("NEW")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Contract {
+  id                   String              @id @default(cuid())
+  candidateId          String
+  recruiterId          String
+  jobOfferId           String?
+  title                String
+  position             String              // Legacy field - will be migrated to positionId
+  positionId           String?
+  description          String?
+  contractType         String
+  salary               String?
+  location             String
+  workHours            String?
+  startDate            DateTime
+  endDate              DateTime?
+  status               String              @default("draft")
+  signedAt             DateTime?
+  activatedAt          DateTime?
+  completedAt          DateTime?
+  terminatedAt         DateTime?
+  terminationReason    String?
+  candidateRating      Int?
+  candidateComment     String?
+  candidateEvaluatedAt DateTime?
+  recruiterRating      Int?
+  recruiterComment     String?
+  recruiterEvaluatedAt DateTime?
+  terms                String?
+  notes                String?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  candidate            User                @relation("CandidateContracts", fields: [candidateId], references: [id], onDelete: Cascade)
+  jobOffer             JobOffer?           @relation(fields: [jobOfferId], references: [id])
+  positionRef          Position?           @relation(fields: [positionId], references: [id])
+  recruiter            User                @relation("RecruiterContracts", fields: [recruiterId], references: [id], onDelete: Cascade)
+  contractNotes        ContractNote[]
+  conversations        Conversation[]
+  evaluations          Evaluation[]
+  evaluationReminder   EvaluationReminder?
+
+  @@index([candidateId])
+  @@index([recruiterId])
+  @@index([status])
+  @@index([positionId])
+}
+
+model ContractNote {
+  id         String   @id @default(cuid())
+  contractId String
+  authorId   String
+  note       String
+  isPrivate  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  author     User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  contract   Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+}
+
+model Conversation {
+  id            String    @id @default(cuid())
+  candidateId   String
+  recruiterId   String
+  jobOfferId    String?
+  contractId    String?
+  subject       String?
+  status        String    @default("active")
+  lastMessageAt DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  candidate     User      @relation("CandidateConversations", fields: [candidateId], references: [id], onDelete: Cascade)
+  contract      Contract? @relation(fields: [contractId], references: [id])
+  jobOffer      JobOffer? @relation(fields: [jobOfferId], references: [id])
+  recruiter     User      @relation("RecruiterConversations", fields: [recruiterId], references: [id], onDelete: Cascade)
+  messages      Message[]
+
+  @@unique([candidateId, recruiterId, jobOfferId])
+  @@index([candidateId])
+  @@index([recruiterId])
+  @@index([lastMessageAt])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  senderId       String
+  content        String
+  messageType    String       @default("text")
+  isRead         Boolean      @default(false)
+  readAt         DateTime?
+  attachmentUrl  String?
+  attachmentName String?
+  createdAt      DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender         User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@index([senderId])
+  @@index([createdAt])
+}
+
+model VerificationRecord {
+  id              String   @id @default(cuid())
+  recruiterId     String
+  siret           String
+  status          String
+  source          String   @default("sirene")
+  payloadSnapshot Json?
+  officialName    String?
+  legalForm       String?
+  address         String?
+  isActive        Boolean  @default(false)
+  verifiedAt      DateTime @default(now())
+  lastCheckedAt   DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  recruiter       User     @relation("VerificationRecords", fields: [recruiterId], references: [id], onDelete: Cascade)
+
+  @@index([recruiterId])
+  @@index([siret])
+  @@index([status])
+}
+
+model MediaAsset {
+  id                  String               @id @default(cuid())
+  recruiterId         String
+  fileName            String
+  originalName        String
+  url                 String
+  cloudPath           String
+  mimeType            String
+  fileSize            Int
+  type                String
+  category            String
+  tags                String[]
+  title               String?
+  altText             String?
+  description         String?
+  qualityScore        Int                  @default(0)
+  isValidated         Boolean              @default(false)
+  validatedAt         DateTime?
+  validatedBy         String?
+  subjectRef          Json?
+  usageCount          Int                  @default(0)
+  lastUsedAt          DateTime?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  complianceDocuments ComplianceDocument[]
+  recruiter           User                 @relation("MediaAssets", fields: [recruiterId], references: [id], onDelete: Cascade)
+
+  @@index([recruiterId, category])
+  @@index([type, category])
+  @@index([tags])
+}
+
+model ComplianceDocument {
+  id              String      @id @default(cuid())
+  recruiterId     String
+  type            String
+  name            String
+  description     String?
+  mediaAssetId    String?
+  issueDate       DateTime?
+  expiryDate      DateTime?
+  isValid         Boolean     @default(true)
+  status          String      @default("pending")
+  reminderSent30  Boolean     @default(false)
+  reminderSent7   Boolean     @default(false)
+  lastReminderAt  DateTime?
+  validatedBy     String?
+  validatedAt     DateTime?
+  validationNotes String?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  mediaAsset      MediaAsset? @relation(fields: [mediaAssetId], references: [id])
+  recruiter       User        @relation("ComplianceDocuments", fields: [recruiterId], references: [id], onDelete: Cascade)
+
+  @@index([recruiterId, type])
+  @@index([expiryDate])
+  @@index([status])
+}
+
+model CompletenessScore {
+  id              String   @id @default(cuid())
+  recruiterId     String
+  entityType      String
+  entityId        String
+  overallScore    Int      @default(0)
+  profileScore    Int      @default(0)
+  mediaScore      Int      @default(0)
+  infoScore       Int      @default(0)
+  missingElements Json
+  blockers        Json
+  lastCalculated  DateTime @default(now())
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  recruiter       User     @relation("CompletenessScores", fields: [recruiterId], references: [id], onDelete: Cascade)
+
+  @@unique([recruiterId, entityType, entityId])
+  @@index([recruiterId, entityType])
+  @@index([overallScore])
+}
+
+model Notification {
+  id            String    @id @default(cuid())
+  userId        String
+  type          String
+  category      String
+  title         String
+  message       String
+  relatedEntity Json?
+  actionUrl     String?
+  isRead        Boolean   @default(false)
+  readAt        DateTime?
+  priority      String    @default("normal")
+  channels      String[]  @default(["in_app"])
+  sentAt        DateTime?
+  emailSent     Boolean   @default(false)
+  pushSent      Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  user          User      @relation("Notifications", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead])
+  @@index([type, category])
+  @@index([createdAt])
+}
+
+model DetailedAnalytics {
+  id               String   @id @default(cuid())
+  recruiterId      String
+  date             DateTime
+  period           String   @default("daily")
+  offersViews      Int      @default(0)
+  offersApplied    Int      @default(0)
+  responseTime     Float?
+  conversionRate   Float?
+  avgOfferScore    Float?
+  completenessRate Float?
+  complianceRate   Float?
+  messagesSent     Int      @default(0)
+  messagesReceived Int      @default(0)
+  avgResponseTime  Float?
+  rawData          Json?
+  createdAt        DateTime @default(now())
+  recruiter        User     @relation("DetailedAnalytics", fields: [recruiterId], references: [id], onDelete: Cascade)
+
+  @@unique([recruiterId, date, period])
+  @@index([recruiterId, date])
+  @@index([period, date])
+}
+
+model ActionLog {
+  id           String   @id @default(cuid())
+  userId       String
+  action       String
+  entityType   String
+  entityId     String
+  description  String
+  previousData Json?
+  newData      Json?
+  ipAddress    String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+  user         User     @relation("ActionLogs", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, action])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model TeamMember {
+  id          String    @id @default(cuid())
+  recruiterId String
+  userId      String
+  role        String
+  permissions Json
+  status      String    @default("pending")
+  invitedAt   DateTime  @default(now())
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  recruiter   User      @relation("TeamMembers", fields: [recruiterId], references: [id], onDelete: Cascade)
+  member      User      @relation("MemberOf", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([recruiterId, userId])
+  @@index([recruiterId, role])
+}
+
+model Position {
+  id                     String                     @id @default(cuid())
+  name                   String                     @unique
+  category               String?                    // ex: "Restauration", "Hôtellerie", "Bar", etc.
+  description            String?
+  isActive               Boolean                    @default(true)
+  createdAt              DateTime                   @default(now())
+  updatedAt              DateTime                   @updatedAt
+  jobOffers              JobOffer[]
+  jobKits                JobKit[]
+  contracts              Contract[]
+  candidateDesiredPositions CandidateDesiredPosition[]
+
+  @@index([category])
+}
+
+model CandidateDesiredPosition {
+  id                   String           @id @default(cuid())
+  candidateProfileId   String
+  positionId           String
+  candidateProfile     CandidateProfile @relation("desiredPositionIds", fields: [candidateProfileId], references: [id], onDelete: Cascade)
+  position             Position         @relation(fields: [positionId], references: [id], onDelete: Cascade)
+  
+  @@unique([candidateProfileId, positionId])
+  @@index([candidateProfileId])
+}
