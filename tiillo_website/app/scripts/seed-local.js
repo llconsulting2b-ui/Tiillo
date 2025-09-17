@@ -222,14 +222,12 @@ async function main() {
   });
 
   await prisma.subscription.upsert({
-    where: {
-      userId_type: {
-        userId: candidate.id,
-        type: 'premium'
-      }
+    where: { id: 'sub_local_candidate' },
+    update: {
+      userId: candidate.id
     },
-    update: {},
     create: {
+      id: 'sub_local_candidate',
       type: 'premium',
       userType: 'candidate',
       price: 9.99,
@@ -242,14 +240,12 @@ async function main() {
   });
 
   await prisma.subscription.upsert({
-    where: {
-      userId_type: {
-        userId: recruiter.id,
-        type: 'business'
-      }
+    where: { id: 'sub_local_recruiter' },
+    update: {
+      userId: recruiter.id
     },
-    update: {},
     create: {
+      id: 'sub_local_recruiter',
       type: 'business',
       userType: 'recruiter',
       price: 59.9,
