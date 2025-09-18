@@ -13,6 +13,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     const { searchParams } = new URL(request.url);
     const limit = parseInt(searchParams.get('limit') || '50');
     const page = parseInt(searchParams.get('page') || '1');
+    const markReadBy = searchParams.get('markReadBy');
 
     // Vérifier que la conversation existe
     const conversation = await prisma.conversation.findUnique({
@@ -21,6 +22,22 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
 
     if (!conversation) {
       return NextResponse.json({ error: 'Conversation non trouvée' }, { status: 404 });
+    }
+
+    if (markReadBy && (markReadBy === conversation.candidateId || markReadBy === conversation.recruiterId)) {
+      await prisma.message.updateMany({
+        where: {
+          conversationId,
+          senderId: {
+            not: markReadBy,
+          },
+          isRead: false,
+        },
+        data: {
+          isRead: true,
+          readAt: new Date(),
+        },
+      });
     }
 
     // Récupérer les messages
@@ -90,7 +107,8 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
         conversationId,
         senderId,
         content,
-        createdAt: new Date()
+        createdAt: new Date(),
+        isRead: false,
       },
       include: {
         sender: {
@@ -108,7 +126,8 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
     await prisma.conversation.update({
       where: { id: conversationId },
       data: {
-        updatedAt: new Date()
+        updatedAt: message.createdAt,
+        lastMessageAt: message.createdAt,
       }
     });
 

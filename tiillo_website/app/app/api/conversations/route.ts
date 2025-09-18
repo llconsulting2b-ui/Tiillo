@@ -6,6 +6,21 @@ const prisma = new PrismaClient();
 
 export const dynamic = 'force-dynamic';
 
+const getUnreadCount = async (
+  conversationId: string,
+  perspectiveUserId: string
+) => {
+  return prisma.message.count({
+    where: {
+      conversationId,
+      isRead: false,
+      senderId: {
+        not: perspectiveUserId,
+      },
+    },
+  });
+};
+
 // GET - Récupérer les conversations d'un utilisateur
 export async function GET(request: NextRequest) {
   try {
@@ -66,19 +81,29 @@ export async function GET(request: NextRequest) {
     if (include.includes('messages')) {
       includeObj.messages = {
         orderBy: {
-          sentAt: 'desc'
+          createdAt: 'desc',
         },
-        take: 1, // Dernier message seulement
+        take: 1,
         include: {
           sender: {
             select: {
               id: true,
               firstName: true,
               lastName: true,
-              name: true
-            }
-          }
-        }
+              name: true,
+            },
+          },
+        },
+      };
+    }
+    if (include.includes('jobOffer')) {
+      includeObj.jobOffer = {
+        select: {
+          id: true,
+          title: true,
+          position: true,
+          location: true,
+        },
       };
     }
 
@@ -86,14 +111,25 @@ export async function GET(request: NextRequest) {
       where: whereConditions,
       include: includeObj,
       orderBy: {
-        updatedAt: 'desc'
-      }
+        lastMessageAt: 'desc',
+      },
     });
+
+    const viewerId = recruiterId || candidateId!;
+    const conversationsWithUnread = await Promise.all(
+      conversations.map(async (conversation) => {
+        const unreadCount = await getUnreadCount(conversation.id, viewerId);
+        return {
+          ...conversation,
+          unreadCount,
+        };
+      })
+    );
 
     return NextResponse.json({
       success: true,
-      conversations,
-      total: conversations.length
+      conversations: conversationsWithUnread,
+      total: conversationsWithUnread.length,
     });
 
   } catch (error) {
@@ -108,7 +144,14 @@ export async function GET(request: NextRequest) {
 // POST - Créer une nouvelle conversation
 export async function POST(request: NextRequest) {
   try {
-    const { candidateId, recruiterId, subject, initialMessage } = await request.json();
+    const {
+      candidateId,
+      recruiterId,
+      jobOfferId = null,
+      subject,
+      initialMessage,
+      senderId,
+    } = await request.json();
 
     if (!candidateId || !recruiterId) {
       return NextResponse.json({ error: 'candidateId et recruiterId requis' }, { status: 400 });
@@ -118,7 +161,8 @@ export async function POST(request: NextRequest) {
     const existingConversation = await prisma.conversation.findFirst({
       where: {
         candidateId,
-        recruiterId
+        recruiterId,
+        jobOfferId,
       }
     });
 
@@ -135,9 +179,11 @@ export async function POST(request: NextRequest) {
       data: {
         candidateId,
         recruiterId,
+        jobOfferId,
         subject: subject || 'Nouvelle conversation',
         createdAt: new Date(),
-        updatedAt: new Date()
+        updatedAt: new Date(),
+        lastMessageAt: new Date(),
       },
       include: {
         candidate: {
@@ -160,25 +206,47 @@ export async function POST(request: NextRequest) {
               }
             }
           }
-        }
+        },
+        jobOffer: jobOfferId
+          ? {
+              select: {
+                id: true,
+                title: true,
+                position: true,
+                location: true,
+              },
+            }
+          : undefined,
       }
     });
 
     // Ajouter le message initial si fourni
     if (initialMessage) {
-      await prisma.message.create({
+      const message = await prisma.message.create({
         data: {
           conversationId: conversation.id,
-          senderId: candidateId,
+          senderId: senderId || recruiterId,
           content: initialMessage,
-          createdAt: new Date()
+          createdAt: new Date(),
+          isRead: false,
         }
+      });
+
+      await prisma.conversation.update({
+        where: { id: conversation.id },
+        data: {
+          lastMessageAt: message.createdAt,
+          updatedAt: message.createdAt,
+        },
       });
     }
 
     return NextResponse.json({
       success: true,
-      conversation,
+      conversation: {
+        ...conversation,
+        unreadCount: 0,
+      },
       message: 'Conversation créée avec succès'
     });
 

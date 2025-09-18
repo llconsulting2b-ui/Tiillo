@@ -15,6 +15,8 @@ import SiretValidationPopup from '@/components/ui/siret-validation-popup';
 import JobOffersManagement from '@/components/ui/job-offers-management';
 import AdvancedAccommodationManagement from '@/components/ui/advanced-accommodation-management';
 import MediaLibrary from '@/components/ui/media-library';
+import JobKitManager from '@/components/ui/job-kit-manager';
+import ProfileBrandingManager from '@/components/ui/profile-branding-manager';
 import { 
   Building, 
   Users, 
@@ -73,10 +75,11 @@ function CandidaturesMessagerieTab({ userSession }: EstablishmentDashboardProps)
   const [activeSubTab, setActiveSubTab] = useState('candidatures');
   const [applications, setApplications] = useState<any[]>([]);
   const [conversations, setConversations] = useState<any[]>([]);
-  const [selectedApplication, setSelectedApplication] = useState<any>(null);
   const [selectedConversation, setSelectedConversation] = useState<any>(null);
   const [messages, setMessages] = useState<any[]>([]);
   const [newMessage, setNewMessage] = useState('');
+  const [isLoadingMessages, setIsLoadingMessages] = useState(false);
+  const [isCreatingConversation, setIsCreatingConversation] = useState(false);
   const [filterStatus, setFilterStatus] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -85,9 +88,10 @@ function CandidaturesMessagerieTab({ userSession }: EstablishmentDashboardProps)
     loadApplicationsAndConversations();
   }, []);
 
-  const loadApplicationsAndConversations = async () => {
+  const loadApplicationsAndConversations = async (options: { preserveSelection?: boolean } = {}) => {
     setIsLoading(true);
     try {
+      const currentConversationId = options.preserveSelection ? selectedConversation?.id : null;
       // Charger les candidatures
       const applicationsResponse = await fetch(`/api/job-applications?recruiterId=${userSession.id}&include=candidate,jobOffer`);
       if (applicationsResponse.ok) {
@@ -96,10 +100,16 @@ function CandidaturesMessagerieTab({ userSession }: EstablishmentDashboardProps)
       }
 
       // Charger les conversations
-      const conversationsResponse = await fetch(`/api/conversations?recruiterId=${userSession.id}&include=candidate,messages`);
+      const conversationsResponse = await fetch(`/api/conversations?recruiterId=${userSession.id}&include=candidate,messages,jobOffer`);
       if (conversationsResponse.ok) {
         const data = await conversationsResponse.json();
         setConversations(data.conversations || []);
+        if (currentConversationId) {
+          const refreshed = (data.conversations || []).find((conv: any) => conv.id === currentConversationId);
+          if (refreshed) {
+            setSelectedConversation(refreshed);
+          }
+        }
       }
     } catch (error) {
       console.error('Erreur chargement:', error);
@@ -124,7 +134,7 @@ function CandidaturesMessagerieTab({ userSession }: EstablishmentDashboardProps)
       const data = await response.json();
       if (data.success) {
         toast.success(data.message);
-        loadApplicationsAndConversations(); // Recharger les données
+        loadApplicationsAndConversations({ preserveSelection: true });
         
         // Si accepté, proposer de créer un contrat
         if (action === 'accepted') {
@@ -167,15 +177,83 @@ function CandidaturesMessagerieTab({ userSession }: EstablishmentDashboardProps)
   };
 
   const loadMessages = async (conversationId: string) => {
+    setIsLoadingMessages(true);
     try {
-      const response = await fetch(`/api/conversations/${conversationId}/messages`);
+      const response = await fetch(`/api/conversations/${conversationId}/messages?markReadBy=${userSession.id}`);
       if (response.ok) {
         const data = await response.json();
         setMessages(data.messages || []);
+        setConversations((prev) =>
+          prev.map((conversation) =>
+            conversation.id === conversationId ? { ...conversation, unreadCount: 0 } : conversation
+          )
+        );
       }
     } catch (error) {
       console.error('Erreur chargement messages:', error);
+    } finally {
+      setIsLoadingMessages(false);
     }
+  };
+
+  const ensureConversationForApplication = async (application: any) => {
+    if (!application?.candidate?.id) {
+      toast.error("Impossible d'ouvrir la messagerie : informations candidat manquantes");
+      return null;
+    }
+
+    const existing = conversations.find(
+      (conversation) =>
+        conversation.candidateId === application.candidate.id &&
+        conversation.jobOfferId === application.jobOffer?.id
+    );
+
+    if (existing) {
+      return existing;
+    }
+
+    try {
+      setIsCreatingConversation(true);
+      const response = await fetch('/api/conversations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          candidateId: application.candidate.id,
+          recruiterId: userSession.id,
+          jobOfferId: application.jobOffer?.id,
+          subject: `Candidature - ${application.jobOffer?.title || 'Poste'}`,
+        }),
+      });
+
+      const data = await response.json();
+      if (!response.ok || !data?.conversation) {
+        throw new Error(data?.message || "Impossible de créer la conversation");
+      }
+
+      setConversations((prev) => [data.conversation, ...prev]);
+      return data.conversation;
+    } catch (error) {
+      console.error('Erreur création conversation:', error);
+      toast.error("Création de la conversation impossible");
+      return null;
+    } finally {
+      setIsCreatingConversation(false);
+    }
+  };
+
+  const openConversationFromApplication = async (application: any) => {
+    const conversation = await ensureConversationForApplication(application);
+    if (!conversation) return;
+
+    setSelectedConversation(conversation);
+    setActiveSubTab('messagerie');
+    loadMessages(conversation.id);
+  };
+
+  const openConversation = async (conversation: any) => {
+    setSelectedConversation(conversation);
+    setActiveSubTab('messagerie');
+    await loadMessages(conversation.id);
   };
 
   const sendMessage = async () => {
@@ -194,8 +272,16 @@ function CandidaturesMessagerieTab({ userSession }: EstablishmentDashboardProps)
       const data = await response.json();
       if (data.success) {
         setNewMessage('');
-        loadMessages(selectedConversation.id); // Recharger les messages
-        loadApplicationsAndConversations(); // Mettre à jour la liste des conversations
+        setMessages((prev) => [...prev, data.message]);
+        setConversations((prev) =>
+          prev.map((conversation) =>
+            conversation.id === selectedConversation.id
+              ? { ...conversation, lastMessageAt: data.message.createdAt, unreadCount: 0 }
+              : conversation
+          )
+        );
+        loadMessages(selectedConversation.id);
+        loadApplicationsAndConversations({ preserveSelection: true });
       } else {
         toast.error('Erreur lors de l\'envoi du message');
       }
@@ -379,10 +465,8 @@ function CandidaturesMessagerieTab({ userSession }: EstablishmentDashboardProps)
                             <Button
                               size="sm"
                               variant="outline"
-                              onClick={() => {
-                                setSelectedApplication(application);
-                                setActiveSubTab('messagerie');
-                              }}
+                              onClick={() => openConversationFromApplication(application)}
+                              disabled={isCreatingConversation}
                             >
                               <MessageCircle className="w-4 h-4 mr-1" />
                               Message
@@ -418,10 +502,7 @@ function CandidaturesMessagerieTab({ userSession }: EstablishmentDashboardProps)
                         className={`p-3 border-b cursor-pointer hover:bg-gray-50 ${
                           selectedConversation?.id === conversation.id ? 'bg-green-50 border-green-200' : ''
                         }`}
-                        onClick={() => {
-                          setSelectedConversation(conversation);
-                          loadMessages(conversation.id);
-                        }}
+                        onClick={() => openConversation(conversation)}
                       >
                         <div className="flex items-center space-x-3">
                           <Avatar className="w-8 h-8">
@@ -434,10 +515,21 @@ function CandidaturesMessagerieTab({ userSession }: EstablishmentDashboardProps)
                               {conversation.candidate?.firstName} {conversation.candidate?.lastName}
                             </h5>
                             <p className="text-xs text-gray-600 truncate">
-                              {conversation.jobOffer?.title || 'Conversation générale'}
+                              {conversation.jobOffer?.title || conversation.subject || 'Conversation générale'}
                             </p>
-                            <p className="text-xs text-gray-500">
-                              {new Date(conversation.lastMessageAt).toLocaleDateString('fr-FR')}
+                            {conversation.messages?.[0] && (
+                              <p className="text-xs text-gray-500 truncate">
+                                {conversation.messages[0].sender?.firstName
+                                  ? `${conversation.messages[0].sender.firstName}: `
+                                  : ''}
+                                {conversation.messages[0].content}
+                              </p>
+                            )}
+                            <p className="text-xs text-gray-400">
+                              {new Date(conversation.lastMessageAt || conversation.updatedAt).toLocaleDateString('fr-FR', {
+                                hour: '2-digit',
+                                minute: '2-digit'
+                              })}
                             </p>
                           </div>
                           {conversation.unreadCount > 0 && (
@@ -488,6 +580,9 @@ function CandidaturesMessagerieTab({ userSession }: EstablishmentDashboardProps)
 
                       {/* Messages */}
                       <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                        {isLoadingMessages && (
+                          <div className="text-center text-sm text-gray-500">Chargement des messages...</div>
+                        )}
                         {messages.map((message) => (
                           <div
                             key={message.id}
@@ -500,7 +595,7 @@ function CandidaturesMessagerieTab({ userSession }: EstablishmentDashboardProps)
                                   : 'bg-gray-100 text-gray-900'
                               }`}
                             >
-                              <p className="text-sm">{message.content}</p>
+                              <p className="text-sm whitespace-pre-line break-words">{message.content}</p>
                               <p className={`text-xs mt-1 ${
                                 message.senderId === userSession.id ? 'text-green-100' : 'text-gray-500'
                               }`}>
@@ -530,7 +625,12 @@ function CandidaturesMessagerieTab({ userSession }: EstablishmentDashboardProps)
                             className="flex-1 px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-green-500 focus:border-transparent"
                             value={newMessage}
                             onChange={(e) => setNewMessage(e.target.value)}
-                            onKeyPress={(e) => e.key === 'Enter' && sendMessage()}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' && !e.shiftKey) {
+                                e.preventDefault();
+                                sendMessage();
+                              }
+                            }}
                           />
                           <Button onClick={sendMessage} disabled={!newMessage.trim()}>
                             <Send className="w-4 h-4" />
@@ -1183,17 +1283,28 @@ export default function EstablishmentDashboardNew({ userSession }: Establishment
               <MediaLibrary recruiterId={userSession.id} />
             )}
 
+            {/* Section Profil & Branding */}
+            {activeTab === 'profil' && (
+              <ProfileBrandingManager recruiterId={userSession.id} />
+            )}
+
+            {/* Section Kits de poste */}
+            {activeTab === 'kits' && (
+              <JobKitManager recruiterId={userSession.id} />
+            )}
+
             {/* Placeholders pour les autres onglets */}
             {activeTab !== 'accueil' && 
              activeTab !== 'siret' && 
              activeTab !== 'candidatures' && 
              activeTab !== 'offres' &&
              activeTab !== 'hebergements' &&
-             activeTab !== 'mediatheque' && (
+             activeTab !== 'profil' &&
+             activeTab !== 'mediatheque' &&
+             activeTab !== 'kits' && (
               <Card>
                 <CardHeader>
                   <CardTitle>
-                    {activeTab === 'profil' && 'Profil & Branding'}
                     {activeTab === 'kits' && 'Kits de poste'}
                     {activeTab === 'conformite' && 'Documents de conformité'}
                     {activeTab === 'analytics' && 'Analytics & Statistiques'}
