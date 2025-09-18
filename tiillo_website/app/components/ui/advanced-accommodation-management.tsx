@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 // Tabs personnalisés avec style custom
 import { Separator } from '@/components/ui/separator';
+import MediaLibrary from '@/components/ui/media-library';
 import {
   Select,
   SelectContent,
@@ -51,7 +52,8 @@ import {
   Crown,
   Trees,
   Waves,
-  Move
+  Move,
+  X
 } from 'lucide-react';
 
 // Types
@@ -201,6 +203,8 @@ export default function AdvancedAccommodationManagement({ recruiterId }: Advance
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [selectedAccommodation, setSelectedAccommodation] = useState<AccommodationUnit | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [showMediaLibrary, setShowMediaLibrary] = useState(false);
+  const [mediaTarget, setMediaTarget] = useState<{ scope: 'general' | 'room'; index?: number }>({ scope: 'general' });
   const [activeTab, setActiveTab] = useState('general');
 
   // États du formulaire principal
@@ -251,6 +255,14 @@ export default function AdvancedAccommodationManagement({ recruiterId }: Advance
   useEffect(() => {
     loadAccommodations();
   }, []);
+
+  useEffect(() => {
+    if (supportsMultipleRooms(generalData.type) && rooms.length === 0) {
+      const count = Math.max(1, generalData.numberOfRooms || 1);
+      const newRooms = Array.from({ length: count }, (_, index) => createEmptyRoom(index + 1));
+      setRooms(newRooms);
+    }
+  }, [generalData.type]);
 
   // Fonctions utilitaires
   const createEmptyRoom = (roomNumber: number): AccommodationRoom => ({
@@ -356,6 +368,37 @@ export default function AdvancedAccommodationManagement({ recruiterId }: Advance
       setRooms(rooms.slice(0, newNumber));
     }
   }, [rooms]);
+
+  const openMediaSelector = (scope: 'general' | 'room', index?: number) => {
+    setMediaTarget({ scope, index });
+    setShowMediaLibrary(true);
+  };
+
+  const handleMediaSelect = (url: string) => {
+    if (mediaTarget.scope === 'general') {
+      setGeneralData(prev => ({ ...prev, photos: prev.photos.includes(url) ? prev.photos : [...prev.photos, url] }));
+    } else if (mediaTarget.scope === 'room' && typeof mediaTarget.index === 'number') {
+      const newRooms = [...rooms];
+      const room = newRooms[mediaTarget.index];
+      if (room) {
+        room.photos = room.photos?.includes(url) ? room.photos : [...room.photos, url];
+        setRooms(newRooms);
+      }
+    }
+    setShowMediaLibrary(false);
+  };
+
+  const removeGeneralPhoto = (index: number) => {
+    setGeneralData(prev => ({ ...prev, photos: prev.photos.filter((_, i) => i !== index) }));
+  };
+
+  const removeRoomPhoto = (roomIndex: number, photoIndex: number) => {
+    const newRooms = [...rooms];
+    if (newRooms[roomIndex]) {
+      newRooms[roomIndex].photos = newRooms[roomIndex].photos.filter((_, i) => i !== photoIndex);
+      setRooms(newRooms);
+    }
+  };
 
   const supportsMultipleRooms = (type: string) => {
     return ['appartement', 'maison', 'villa'].includes(type);
@@ -467,8 +510,14 @@ export default function AdvancedAccommodationManagement({ recruiterId }: Advance
       hasCommonArea: accommodation.hasCommonArea
     });
     
-    if (accommodation.rooms) {
+    if (accommodation.rooms && accommodation.rooms.length > 0) {
       setRooms(accommodation.rooms);
+    } else if (supportsMultipleRooms(accommodation.type)) {
+      const count = Math.max(1, accommodation.numberOfRooms || 1);
+      const newRooms = Array.from({ length: count }, (_, index) => createEmptyRoom(index + 1));
+      setRooms(newRooms);
+    } else {
+      setRooms([]);
     }
     
     if (accommodation.commonArea) {
@@ -748,9 +797,15 @@ export default function AdvancedAccommodationManagement({ recruiterId }: Advance
                       <Select 
                         value={generalData.type} 
                         onValueChange={(value) => {
-                          setGeneralData({ ...generalData, type: value });
-                          if (!supportsMultipleRooms(value)) {
-                            setGeneralData(prev => ({ ...prev, numberOfRooms: 1, hasCommonArea: false }));
+                          setGeneralData(prev => ({
+                            ...prev,
+                            type: value,
+                            ...(supportsMultipleRooms(value) ? {} : { numberOfRooms: 1, hasCommonArea: false })
+                          }));
+
+                          if (supportsMultipleRooms(value)) {
+                            handleNumberOfRoomsChange(Math.max(1, generalData.numberOfRooms || 1));
+                          } else {
                             setRooms([]);
                           }
                         }}
@@ -792,11 +847,11 @@ export default function AdvancedAccommodationManagement({ recruiterId }: Advance
                         placeholder="ex: 45"
                       />
                     </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="monthlyRent">Loyer mensuel (€)</Label>
-                      <Input
-                        id="monthlyRent"
-                        type="number"
+                  <div className="space-y-2">
+                    <Label htmlFor="monthlyRent">Loyer mensuel (€)</Label>
+                    <Input
+                      id="monthlyRent"
+                      type="number"
                         min="0"
                         step="0.01"
                         value={generalData.monthlyRent}
@@ -804,6 +859,41 @@ export default function AdvancedAccommodationManagement({ recruiterId }: Advance
                         placeholder="ex: 650"
                       />
                     </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <Label>Photos de l'hébergement</Label>
+                    <div className="flex flex-wrap gap-3">
+                      {generalData.photos.map((photo, index) => (
+                        <div key={index} className="relative group">
+                          <img
+                            src={photo}
+                            alt={`Photo hébergement ${index + 1}`}
+                            className="w-24 h-24 rounded-lg object-cover border"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => removeGeneralPhoto(index)}
+                            className="absolute -top-2 -right-2 bg-white border rounded-full p-1 shadow-sm opacity-0 group-hover:opacity-100 transition"
+                            aria-label="Supprimer la photo"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => openMediaSelector('general')}
+                        className="h-24 w-24 flex flex-col items-center justify-center gap-1 border-dashed"
+                      >
+                        <Upload className="w-4 h-4" />
+                        <span className="text-xs">Ajouter</span>
+                      </Button>
+                    </div>
+                    <p className="text-xs text-gray-500">
+                      Les images sélectionnées proviennent de la médiathèque. Ajoutez-en depuis l'onglet Médias si nécessaire.
+                    </p>
                   </div>
 
                   {/* Configuration des chambres multiples */}
@@ -1021,6 +1111,38 @@ export default function AdvancedAccommodationManagement({ recruiterId }: Advance
                           placeholder="Décrivez cette chambre..."
                           rows={2}
                         />
+                      </div>
+
+                      <div className="space-y-2 mb-6">
+                        <Label>Photos de la chambre</Label>
+                        <div className="flex flex-wrap gap-3">
+                          {room.photos?.map((photo, photoIndex) => (
+                            <div key={photoIndex} className="relative group">
+                              <img
+                                src={photo}
+                                alt={`Chambre ${roomIndex + 1} - photo ${photoIndex + 1}`}
+                                className="w-20 h-20 rounded-lg object-cover border"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => removeRoomPhoto(roomIndex, photoIndex)}
+                                className="absolute -top-2 -right-2 bg-white border rounded-full p-1 shadow-sm opacity-0 group-hover:opacity-100 transition"
+                                aria-label="Supprimer la photo"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </div>
+                          ))}
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => openMediaSelector('room', roomIndex)}
+                            className="h-20 w-20 flex flex-col items-center justify-center gap-1 border-dashed"
+                          >
+                            <Upload className="w-4 h-4" />
+                            <span className="text-xs">Ajouter</span>
+                          </Button>
+                        </div>
                       </div>
 
                       {/* Équipements de couchage */}
@@ -1443,6 +1565,23 @@ export default function AdvancedAccommodationManagement({ recruiterId }: Advance
               {selectedAccommodation ? 'Modifier l\'hébergement' : 'Créer l\'hébergement'}
             </Button>
           </DialogFooter>
+      </DialogContent>
+    </Dialog>
+
+      <Dialog open={showMediaLibrary} onOpenChange={setShowMediaLibrary}>
+        <DialogContent className="max-w-5xl">
+          <DialogHeader>
+            <DialogTitle>Sélectionner des médias</DialogTitle>
+            <DialogDescription>
+              Choisissez ou importez des photos depuis la médiathèque pour illustrer vos hébergements.
+            </DialogDescription>
+          </DialogHeader>
+          <MediaLibrary
+            recruiterId={recruiterId}
+            selectionMode
+            categoryFilter="accommodation"
+            onSelectMedia={(media) => handleMediaSelect(media.url)}
+          />
         </DialogContent>
       </Dialog>
     </div>

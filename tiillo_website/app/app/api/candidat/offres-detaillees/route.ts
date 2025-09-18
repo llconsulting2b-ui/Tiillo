@@ -117,6 +117,9 @@ export async function POST(request: NextRequest) {
                 nearbyAttractions: true,
                 publicTransport: true
               }
+            },
+            accommodationUnits: {
+              orderBy: { createdAt: 'desc' }
             }
           }
         },
@@ -186,7 +189,27 @@ export async function POST(request: NextRequest) {
         teamSize: offer.recruiter.recruiterProfile?.teamSize,
         cityInfo: offer.recruiter.recruiterProfile?.cityInfo,
         nearbyAttractions: offer.recruiter.recruiterProfile?.nearbyAttractions || [],
-        publicTransport: offer.recruiter.recruiterProfile?.publicTransport
+        publicTransport: offer.recruiter.recruiterProfile?.publicTransport,
+        accommodations: offer.recruiter.accommodationUnits?.map((unit) => ({
+          id: unit.id,
+          name: unit.name,
+          type: unit.type,
+          capacity: unit.capacity,
+          description: unit.description,
+          surface: unit.surface,
+          address: unit.address,
+          monthlyRent: unit.monthlyRent,
+          photos: unit.photos,
+          numberOfRooms: unit.numberOfRooms,
+          hasCommonArea: unit.hasCommonArea,
+          isAvailable: unit.isAvailable,
+          transportInfo: unit.transportInfo,
+          utilitiesIncluded: unit.utilitiesIncluded,
+          linensProvided: unit.linensProvided,
+          cleaningIncluded: unit.cleaningIncluded,
+          hasKitchen: unit.hasKitchen,
+          hasPrivateBathroom: unit.hasPrivateBathroom
+        })) || []
       },
       jobKit: offer.jobKit ? {
         title: offer.jobKit.title,

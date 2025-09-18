@@ -26,6 +26,7 @@ export async function GET(request: NextRequest) {
           recruiter: {
             include: {
               recruiterProfile: true,
+              accommodationUnits: true,
             },
           },
           applications: true,

@@ -79,7 +79,8 @@ export async function POST(request: NextRequest) {
       utilitiesIncluded,
       smokingAllowed,
       petsAllowed,
-      guestsAllowed
+      guestsAllowed,
+      photos = []
     } = data;
 
     // Validation des champs obligatoires
@@ -119,7 +120,7 @@ export async function POST(request: NextRequest) {
         petsAllowed: !!petsAllowed,
         guestsAllowed: !!guestsAllowed,
         isAvailable: true,
-        photos: []
+        photos: Array.isArray(photos) ? photos : []
       }
     });
 

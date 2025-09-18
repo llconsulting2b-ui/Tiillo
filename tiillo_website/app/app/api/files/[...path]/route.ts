@@ -3,6 +3,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { readFile } from 'fs/promises';
 import { join } from 'path';
+import { stat } from 'fs/promises';
 
 export const dynamic = "force-dynamic";
 
@@ -13,14 +14,9 @@ export async function GET(
 ) {
   try {
     const filePath = params.path.join('/');
-    
-    // Pour la démo, on retourne une image placeholder
-    // Dans un vrai système, cela pointerait vers S3 ou un CDN
-    
-    // Déterminer le type de contenu basé sur l'extension
     const extension = filePath.split('.').pop()?.toLowerCase();
     let contentType = 'application/octet-stream';
-    
+
     switch (extension) {
       case 'jpg':
       case 'jpeg':
@@ -43,6 +39,25 @@ export async function GET(
         break;
     }
 
+    // Essayer de servir un fichier local (fallback développement)
+    const localPath = join(process.cwd(), '.next', 'cache', 'uploads', filePath);
+    try {
+      const fileStat = await stat(localPath);
+      if (fileStat.isFile()) {
+        const fileBuffer = await readFile(localPath);
+        return new NextResponse(fileBuffer, {
+          headers: {
+            'Content-Type': contentType,
+            'Cache-Control': 'public, max-age=31536000, immutable',
+          },
+        });
+      }
+    } catch (err) {
+      // ignore, we will fallback to placeholder below
+    }
+
+    // Placeholder pour la démo quand S3 n'est pas configuré
+    
     // Pour la démo, on génère une image placeholder colorée
     if (contentType.startsWith('image/')) {
       // Créer une image SVG placeholder dynamique

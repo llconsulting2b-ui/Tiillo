@@ -2,6 +2,9 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+import { isS3Configured, uploadBufferToS3, buildS3PublicUrl } from '@/lib/s3';
+import { writeFile, mkdir } from 'fs/promises';
+import { join, dirname } from 'path';
 
 export const dynamic = "force-dynamic";
 
@@ -118,19 +121,25 @@ export async function POST(request: NextRequest) {
     const uniqueFileName = generateUniqueFileName(file.name);
     const fileType = type || getFileType(file.type);
 
-    // Pour cette démo, on va simuler un stockage cloud
-    // Dans un vrai système, on utiliserait AWS S3, Cloudinary, etc.
-    const cloudPath = `uploads/${category}/${Date.now()}-${uniqueFileName}`;
-    const publicUrl = `/api/files/${cloudPath}`; // URL temporaire pour la démo
+    const storageKey = `${actualRecruiterId}/${category}/${Date.now()}-${uniqueFileName}`;
 
-    // Convertir le fichier en Buffer pour le stockage (simulation)
+    // Convertir le fichier en Buffer pour le stockage
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
 
-    // Ici on simule le stockage cloud
-    // Dans un vrai projet, on ferait:
-    // const uploadResult = await uploadToS3(buffer, cloudPath);
-    // const publicUrl = uploadResult.url;
+    let publicUrl: string;
+
+    if (isS3Configured) {
+      await uploadBufferToS3(storageKey, buffer, file.type);
+      publicUrl = buildS3PublicUrl(storageKey);
+    } else {
+      // Fallback local : écrire dans .next/cache/uploads pour l'environnement dev
+      const uploadsDir = join(process.cwd(), '.next', 'cache', 'uploads');
+      const localPath = join(uploadsDir, storageKey);
+      await mkdir(dirname(localPath), { recursive: true });
+      await writeFile(localPath, buffer);
+      publicUrl = `/api/files/${storageKey}`;
+    }
 
     // Calculer le score de qualité
     const qualityScore = calculateQualityScore({
@@ -157,7 +166,7 @@ export async function POST(request: NextRequest) {
         fileName: uniqueFileName,
         originalName: file.name,
         url: publicUrl,
-        cloudPath,
+        cloudPath: storageKey,
         mimeType: file.type,
         fileSize: file.size,
         type: fileType,

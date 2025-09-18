@@ -2,6 +2,9 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { PrismaClient } from '@prisma/client';
+import { isS3Configured, uploadBufferToS3, buildS3PublicUrl } from '@/lib/s3';
+import { writeFile, mkdir } from 'fs/promises';
+import { join, dirname } from 'path';
 
 const prisma = new PrismaClient();
 
@@ -35,19 +38,33 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Pour le moment, on simule l'upload et on stocke juste le nom du fichier
-    // Dans un vrai projet, vous uploaderiez sur AWS S3 ou similar
     const fileName = `cv_${candidateId}_${Date.now()}_${file.name}`;
+    const key = `candidates/${candidateId}/cv/${fileName}`;
+
+    const bytes = await file.arrayBuffer();
+    const buffer = Buffer.from(bytes);
+
+    let publicUrl: string;
+    if (isS3Configured) {
+      await uploadBufferToS3(key, buffer, file.type);
+      publicUrl = buildS3PublicUrl(key);
+    } else {
+      const uploadsDir = join(process.cwd(), '.next', 'cache', 'uploads');
+      const localPath = join(uploadsDir, key);
+      await mkdir(dirname(localPath), { recursive: true });
+      await writeFile(localPath, buffer);
+      publicUrl = `/api/files/${key}`;
+    }
 
     // Mettre à jour le profil avec le chemin du CV
     await prisma.candidateProfile.update({
       where: { userId: candidateId },
-      data: { cv: fileName }
+      data: { cv: publicUrl }
     });
 
     return NextResponse.json({ 
       message: 'CV uploadé avec succès',
-      fileName: fileName
+      fileName: publicUrl
     });
   } catch (error) {
     console.error('Erreur lors de l\'upload du CV:', error);
@@ -57,4 +74,3 @@ export async function POST(request: NextRequest) {
     );
   }
 }
-

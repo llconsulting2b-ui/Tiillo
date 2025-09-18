@@ -93,7 +93,8 @@ export async function PUT(
       smokingAllowed,
       petsAllowed,
       guestsAllowed,
-      isAvailable
+      isAvailable,
+      photos
     } = data;
 
     const updatedAccommodation = await prisma.accommodationUnit.update({
@@ -125,6 +126,7 @@ export async function PUT(
         petsAllowed: petsAllowed !== undefined ? petsAllowed : existingAccommodation.petsAllowed,
         guestsAllowed: guestsAllowed !== undefined ? guestsAllowed : existingAccommodation.guestsAllowed,
         isAvailable: isAvailable !== undefined ? isAvailable : existingAccommodation.isAvailable,
+        photos: photos !== undefined ? (Array.isArray(photos) ? photos : existingAccommodation.photos) : existingAccommodation.photos,
         updatedAt: new Date()
       }
     });
