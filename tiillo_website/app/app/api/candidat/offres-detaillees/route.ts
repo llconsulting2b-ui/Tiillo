@@ -93,31 +93,7 @@ export async function POST(request: NextRequest) {
       include: {
         recruiter: {
           include: {
-            recruiterProfile: {
-              select: {
-                companyName: true,
-                companyType: true,
-                city: true,
-                description: true,
-                rating: true,
-                totalReviews: true,
-                isVerified: true,
-                establishmentPhotos: true,
-                hasAccommodation: true,
-                accommodationDetails: true,
-                accommodationPhotos: true,
-                hasTransport: true,
-                hasMeals: true,
-                hasUniform: true,
-                hasTraining: true,
-                benefits: true,
-                workEnvironment: true,
-                teamSize: true,
-                cityInfo: true,
-                nearbyAttractions: true,
-                publicTransport: true
-              }
-            },
+            recruiterProfile: true,
             accommodationUnits: {
               orderBy: { createdAt: 'desc' }
             }
@@ -146,83 +122,160 @@ export async function POST(request: NextRequest) {
     });
 
     // Transformer les données pour l'interface
-    const transformedOffers = jobOffers.map(offer => ({
-      id: offer.id,
-      title: offer.title,
-      position: offer.position,
-      location: offer.location,
-      contractType: offer.contractType,
-      salary: offer.salary,
-      description: offer.description,
-      requirements: offer.requirements,
-      startDate: offer.startDate,
-      isUrgent: offer.isUrgent,
-      createdAt: offer.createdAt,
-      positionPhotos: offer.positionPhotos,
-      workToolsPhotos: offer.workToolsPhotos,
-      workEnvironmentDescription: offer.workEnvironmentDescription,
-      benefits: offer.benefits,
-      workSchedule: offer.workSchedule,
-      dresscode: offer.dresscode,
-      physicalRequirements: offer.physicalRequirements,
-      languages: offer.languages,
-      includesAccommodation: offer.includesAccommodation,
-      accommodationDescription: offer.accommodationDescription,
-      establishment: {
-        companyName: offer.recruiter.recruiterProfile?.companyName || 'Entreprise',
-        companyType: offer.recruiter.recruiterProfile?.companyType || '',
-        city: offer.recruiter.recruiterProfile?.city || offer.location,
-        description: offer.recruiter.recruiterProfile?.description,
-        rating: offer.recruiter.recruiterProfile?.rating,
-        totalReviews: offer.recruiter.recruiterProfile?.totalReviews,
-        isVerified: offer.recruiter.recruiterProfile?.isVerified,
-        establishmentPhotos: offer.recruiter.recruiterProfile?.establishmentPhotos || [],
-        hasAccommodation: offer.recruiter.recruiterProfile?.hasAccommodation || false,
-        accommodationDetails: offer.recruiter.recruiterProfile?.accommodationDetails,
-        accommodationPhotos: offer.recruiter.recruiterProfile?.accommodationPhotos || [],
-        hasTransport: offer.recruiter.recruiterProfile?.hasTransport || false,
-        hasMeals: offer.recruiter.recruiterProfile?.hasMeals || false,
-        hasUniform: offer.recruiter.recruiterProfile?.hasUniform || false,
-        hasTraining: offer.recruiter.recruiterProfile?.hasTraining || false,
-        benefits: offer.recruiter.recruiterProfile?.benefits || [],
-        workEnvironment: offer.recruiter.recruiterProfile?.workEnvironment,
-        teamSize: offer.recruiter.recruiterProfile?.teamSize,
-        cityInfo: offer.recruiter.recruiterProfile?.cityInfo,
-        nearbyAttractions: offer.recruiter.recruiterProfile?.nearbyAttractions || [],
-        publicTransport: offer.recruiter.recruiterProfile?.publicTransport,
-        accommodations: offer.recruiter.accommodationUnits?.map((unit) => ({
-          id: unit.id,
-          name: unit.name,
-          type: unit.type,
-          capacity: unit.capacity,
-          description: unit.description,
-          surface: unit.surface,
-          address: unit.address,
-          monthlyRent: unit.monthlyRent,
-          photos: unit.photos,
-          numberOfRooms: unit.numberOfRooms,
-          hasCommonArea: unit.hasCommonArea,
-          isAvailable: unit.isAvailable,
-          transportInfo: unit.transportInfo,
-          utilitiesIncluded: unit.utilitiesIncluded,
-          linensProvided: unit.linensProvided,
-          cleaningIncluded: unit.cleaningIncluded,
-          hasKitchen: unit.hasKitchen,
-          hasPrivateBathroom: unit.hasPrivateBathroom
-        })) || []
-      },
-      jobKit: offer.jobKit ? {
-        title: offer.jobKit.title,
-        description: offer.jobKit.description,
-        workspacePhotos: offer.jobKit.workspacePhotos,
-        toolsPhotos: offer.jobKit.toolsPhotos,
-        requiredSkills: offer.jobKit.requiredSkills,
-        preferredSkills: offer.jobKit.preferredSkills,
-        dailyTasks: offer.jobKit.dailyTasks,
-        weeklyTasks: offer.jobKit.weeklyTasks,
-        specialTasks: offer.jobKit.specialTasks
-      } : null
-    }));
+    const transformedOffers = jobOffers.map(offer => {
+      const profile = offer.recruiter.recruiterProfile;
+      const draft = (profile?.draftData as Record<string, any> | null) ?? null;
+
+      const arrayFallback = (primary?: string[] | null, fallback?: any, defaultValue: string[] = []) => {
+        if (primary && primary.length > 0) return primary;
+        if (Array.isArray(fallback) && fallback.length > 0) return fallback;
+        return defaultValue;
+      };
+
+      const boolFallback = (primary?: boolean | null, fallback?: any, defaultValue = false) => {
+        if (typeof primary === 'boolean') return primary;
+        if (typeof fallback === 'boolean') return fallback;
+        return defaultValue;
+      };
+
+      const stringFallback = (primary?: string | null, fallback?: any, defaultValue: string | null = null) => {
+        if (typeof primary === 'string' && primary.trim().length > 0) return primary;
+        if (typeof fallback === 'string' && fallback.trim().length > 0) return fallback;
+        return defaultValue;
+      };
+
+      const numberFallback = (primary?: number | null, fallback?: any, defaultValue: number | null = null) => {
+        if (typeof primary === 'number') return primary;
+        if (typeof fallback === 'number') return fallback;
+        return defaultValue;
+      };
+
+      const heroImage = stringFallback(profile?.heroImage, draft?.heroImage);
+      const brandPhotos = arrayFallback(profile?.brandPhotos, draft?.brandPhotos);
+      const teamPhotos = arrayFallback(profile?.teamPhotos, draft?.teamPhotos);
+      const establishmentPhotos = arrayFallback(profile?.establishmentPhotos, draft?.establishmentPhotos);
+      const accommodationPhotos = arrayFallback(profile?.accommodationPhotos, draft?.accommodationPhotos);
+      const benefits = arrayFallback(profile?.benefits, draft?.benefits, []);
+      const brandValues = arrayFallback(profile?.brandValues, draft?.brandValues, []);
+      const nearbyAttractions = arrayFallback(profile?.nearbyAttractions, draft?.nearbyAttractions, []);
+
+      const socialLinks = (profile?.socialLinks as Record<string, string> | null)
+        ?? (typeof draft?.socialLinks === 'object' ? draft.socialLinks : null);
+
+      const openingHours = (profile?.openingHours as Record<string, any> | null)
+        ?? (typeof draft?.openingHours === 'object' ? draft.openingHours : null);
+
+      const description = stringFallback(profile?.description, draft?.description, offer.description);
+      const workEnvironment = stringFallback(profile?.workEnvironment, draft?.workEnvironment);
+      const cityInfo = stringFallback(profile?.cityInfo, draft?.cityInfo);
+      const publicTransport = stringFallback(profile?.publicTransport, draft?.publicTransport);
+      const accommodationDetails = stringFallback(profile?.accommodationDetails, draft?.accommodationDetails);
+      const website = stringFallback(profile?.website, draft?.website);
+      const phone = stringFallback(profile?.phone, draft?.phone);
+      const address = stringFallback(profile?.address, draft?.address);
+      const postalCode = stringFallback(profile?.postalCode, draft?.postalCode);
+      const brandSlogan = stringFallback(profile?.brandSlogan, draft?.brandSlogan);
+      const ownerName = stringFallback(profile?.ownerName, draft?.ownerName);
+      const ownerRole = stringFallback(profile?.ownerRole, draft?.ownerRole);
+      const ownerMessage = stringFallback(profile?.ownerMessage, draft?.ownerMessage);
+      const ownerPhoto = stringFallback(profile?.ownerPhoto, draft?.ownerPhoto);
+      const brandStory = stringFallback(profile?.brandStory, draft?.brandStory);
+
+      return {
+        id: offer.id,
+        title: offer.title,
+        position: offer.position,
+        location: offer.location,
+        contractType: offer.contractType,
+        salary: offer.salary,
+        description: offer.description,
+        requirements: offer.requirements,
+        startDate: offer.startDate,
+        isUrgent: offer.isUrgent,
+        createdAt: offer.createdAt.toISOString(),
+        positionPhotos: offer.positionPhotos,
+        workToolsPhotos: offer.workToolsPhotos,
+        workEnvironmentDescription: offer.workEnvironmentDescription,
+        benefits: offer.benefits,
+        workSchedule: offer.workSchedule,
+        dresscode: offer.dresscode,
+        physicalRequirements: offer.physicalRequirements,
+        languages: offer.languages,
+        includesAccommodation: offer.includesAccommodation,
+        accommodationDescription: offer.accommodationDescription,
+        establishment: {
+          companyName: profile?.companyName || stringFallback(undefined, draft?.companyName, 'Entreprise')!,
+          companyType: profile?.companyType || stringFallback(undefined, draft?.companyType, '' )!,
+          city: profile?.city || draft?.city || offer.location,
+          description,
+          rating: numberFallback(profile?.rating, draft?.rating),
+          totalReviews: numberFallback(profile?.totalReviews, draft?.totalReviews, 0) ?? 0,
+          isVerified: boolFallback(profile?.isVerified, draft?.isVerified),
+          establishmentPhotos,
+          heroImage,
+          brandPhotos,
+          logo: stringFallback(profile?.logo, draft?.logo),
+          brandSlogan,
+          hasAccommodation: boolFallback(profile?.hasAccommodation, draft?.hasAccommodation),
+          accommodationDetails,
+          accommodationPhotos,
+          hasTransport: boolFallback(profile?.hasTransport, draft?.hasTransport),
+          hasMeals: boolFallback(profile?.hasMeals, draft?.hasMeals),
+          hasUniform: boolFallback(profile?.hasUniform, draft?.hasUniform),
+          hasTraining: boolFallback(profile?.hasTraining, draft?.hasTraining),
+          benefits,
+          workEnvironment,
+          teamSize: numberFallback(profile?.teamSize, draft?.teamSize),
+          cityInfo,
+          nearbyAttractions,
+          publicTransport,
+          address,
+          postalCode,
+          website,
+          phone,
+          contactEmail: stringFallback(profile?.contactEmail, draft?.contactEmail, offer.recruiter.email),
+          socialLinks,
+          openingHours,
+          ownerName,
+          ownerRole,
+          ownerMessage,
+          ownerPhoto,
+          brandValues,
+          brandStory,
+          accommodations: offer.recruiter.accommodationUnits?.map((unit) => ({
+            id: unit.id,
+            name: unit.name,
+            type: unit.type,
+            capacity: unit.capacity,
+            description: unit.description,
+            surface: unit.surface,
+            address: unit.address,
+            monthlyRent: unit.monthlyRent,
+            photos: unit.photos,
+            numberOfRooms: unit.numberOfRooms,
+            hasCommonArea: unit.hasCommonArea,
+            isAvailable: unit.isAvailable,
+            transportInfo: unit.transportInfo,
+            utilitiesIncluded: unit.utilitiesIncluded,
+            linensProvided: unit.linensProvided,
+            cleaningIncluded: unit.cleaningIncluded,
+            hasKitchen: unit.hasKitchen,
+            hasPrivateBathroom: unit.hasPrivateBathroom
+          })) || []
+        },
+        jobKit: offer.jobKit ? {
+          title: offer.jobKit.title,
+          description: offer.jobKit.description,
+          workspacePhotos: offer.jobKit.workspacePhotos,
+          toolsPhotos: offer.jobKit.toolsPhotos,
+          requiredSkills: offer.jobKit.requiredSkills,
+          preferredSkills: offer.jobKit.preferredSkills,
+          dailyTasks: offer.jobKit.dailyTasks,
+          weeklyTasks: offer.jobKit.weeklyTasks,
+          specialTasks: offer.jobKit.specialTasks
+        } : null
+      };
+    });
 
     // Calculer le score de correspondance basique pour chaque offre
     const scoredOffers = transformedOffers.map(offer => {

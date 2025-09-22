@@ -51,10 +51,10 @@ export default function Navigation() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-20 sm:h-24">
           {/* Logo */}
-          <Link href="/" className="flex items-center">
+          <Link href="/" className="flex items-center mr-8">
             <div className="relative w-24 h-8 sm:w-36 sm:h-12">
               <Image 
-                src="/logo-tiillo.png"
+                src={scrolled ? "/logo-tiillo.png" : "/logo-tiillo-white.png"}
                 alt="Tiillo Logo"
                 fill
                 style={{ objectFit: 'contain' }}

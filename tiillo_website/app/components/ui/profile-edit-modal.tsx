@@ -10,8 +10,85 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
-import { X, Plus, Upload, FileText } from 'lucide-react';
+import { X, Plus, FileText } from 'lucide-react';
 import PositionMultiSelector from '@/components/ui/position-multi-selector';
+
+interface CandidateExperienceForm {
+  id?: string;
+  title: string;
+  companyName: string;
+  location: string;
+  startDate: string;
+  endDate: string;
+  description: string;
+  contactName: string;
+  contactRole: string;
+  contactEmail: string;
+  contactPhone: string;
+}
+
+const REQUIRED_EXPERIENCE_COUNT = 3;
+
+const createEmptyExperience = (): CandidateExperienceForm => ({
+  title: '',
+  companyName: '',
+  location: '',
+  startDate: '',
+  endDate: '',
+  description: '',
+  contactName: '',
+  contactRole: '',
+  contactEmail: '',
+  contactPhone: '',
+});
+
+type ProfileExperience = ProfileEditModalProfile['experiences'] extends Array<infer T> ? T : never;
+
+const mapExperienceToForm = (experience?: ProfileExperience): CandidateExperienceForm => {
+  const start = experience?.startDate ?? '';
+  const end = experience?.endDate ?? '';
+
+  return {
+    id: experience?.id,
+    title: experience?.title ?? '',
+    companyName: experience?.companyName ?? '',
+    location: experience?.location ?? '',
+    startDate: start ? start.slice(0, 10) : '',
+    endDate: end ? end.slice(0, 10) : '',
+    description: experience?.description ?? '',
+    contactName: experience?.contactName ?? '',
+    contactRole: experience?.contactRole ?? '',
+    contactEmail: experience?.contactEmail ?? '',
+    contactPhone: experience?.contactPhone ?? '',
+  };
+};
+
+interface ProfileEditModalProfile {
+  id?: string;
+  phone?: string;
+  city?: string;
+  experience?: string;
+  desiredPositions?: string[];
+  skills?: string[];
+  availability?: string;
+  user?: {
+    firstName?: string;
+    lastName?: string;
+  };
+  experiences?: Array<{
+    id?: string;
+    title?: string;
+    companyName?: string;
+    location?: string | null;
+    startDate?: string | null;
+    endDate?: string | null;
+    description?: string | null;
+    contactName?: string | null;
+    contactRole?: string | null;
+    contactEmail?: string | null;
+    contactPhone?: string | null;
+  }>;
+}
 
 interface ProfileEditModalProps {
   isOpen: boolean;
@@ -21,7 +98,7 @@ interface ProfileEditModalProps {
     name: string;
     email: string;
   };
-  profile: any;
+  profile: ProfileEditModalProfile;
   onUpdate: () => void;
 }
 
@@ -49,6 +126,9 @@ export default function ProfileEditModal({
   const [cvFile, setCvFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [experiences, setExperiences] = useState<CandidateExperienceForm[]>(
+    Array.from({ length: REQUIRED_EXPERIENCE_COUNT }, () => createEmptyExperience())
+  );
 
   useEffect(() => {
     if (profile && userSession) {
@@ -64,6 +144,17 @@ export default function ProfileEditModal({
         skills: profile.skills || [],
         availability: profile.availability || ''
       });
+
+      const existingExperiences = (profile.experiences || [])
+        .slice(0, REQUIRED_EXPERIENCE_COUNT)
+        .map(mapExperienceToForm);
+
+      const paddedExperiences = existingExperiences.slice();
+      while (paddedExperiences.length < REQUIRED_EXPERIENCE_COUNT) {
+        paddedExperiences.push(createEmptyExperience());
+      }
+
+      setExperiences(paddedExperiences);
     }
   }, [profile, userSession]);
 
@@ -72,11 +163,84 @@ export default function ProfileEditModal({
     setIsUpdating(true);
 
     try {
+      const payloadExperiences: Array<{
+        id?: string;
+        title: string;
+        companyName: string;
+        location: string | null;
+        startDate: string;
+        endDate: string | null;
+        description: string | null;
+        contactName: string;
+        contactRole: string | null;
+        contactEmail: string;
+        contactPhone: string;
+      }> = [];
+
+      for (let i = 0; i < experiences.length; i += 1) {
+        const exp = experiences[i];
+        const indexLabel = `Expérience ${i + 1}`;
+        const title = exp.title.trim();
+        const companyName = exp.companyName.trim();
+        const contactName = exp.contactName.trim();
+        const contactEmail = exp.contactEmail.trim().toLowerCase();
+        const contactPhone = exp.contactPhone.trim();
+        const startDate = exp.startDate.trim();
+
+        if (!title || !companyName || !contactName) {
+          toast.error(`${indexLabel} : renseignez le poste, l'entreprise et le contact.`);
+          setIsUpdating(false);
+          return;
+        }
+
+        if (!startDate) {
+          toast.error(`${indexLabel} : la date de début est obligatoire.`);
+          setIsUpdating(false);
+          return;
+        }
+
+        if (!contactEmail || !contactEmail.includes('@')) {
+          toast.error(`${indexLabel} : l'email du contact doit être valide.`);
+          setIsUpdating(false);
+          return;
+        }
+
+        if (!contactPhone) {
+          toast.error(`${indexLabel} : le téléphone du contact est obligatoire.`);
+          setIsUpdating(false);
+          return;
+        }
+
+        const endDate = exp.endDate.trim() || null;
+        if (endDate && new Date(endDate) < new Date(startDate)) {
+          toast.error(`${indexLabel} : la date de fin doit être postérieure à la date de début.`);
+          setIsUpdating(false);
+          return;
+        }
+
+        payloadExperiences.push({
+          id: exp.id || undefined,
+          title,
+          companyName,
+          location: exp.location.trim() || null,
+          startDate,
+          endDate,
+          description: exp.description.trim() || null,
+          contactName,
+          contactRole: exp.contactRole.trim() || null,
+          contactEmail,
+          contactPhone,
+        });
+      }
+
       // Mise à jour du profil
       const response = await fetch(`/api/candidat/profil/${userSession.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
+        body: JSON.stringify({
+          ...formData,
+          experiences: payloadExperiences,
+        })
       });
 
       if (!response.ok) {
@@ -141,6 +305,22 @@ export default function ProfileEditModal({
       ...prev,
       skills: prev.skills.filter(s => s !== skill)
     }));
+  };
+
+  const handleExperienceChange = (index: number, field: keyof CandidateExperienceForm, value: string) => {
+    setExperiences(prev => {
+      const next = [...prev];
+      next[index] = { ...next[index], [field]: value };
+      return next;
+    });
+  };
+
+  const resetExperience = (index: number) => {
+    setExperiences(prev => {
+      const next = [...prev];
+      next[index] = createEmptyExperience();
+      return next;
+    });
   };
 
   return (
@@ -287,6 +467,147 @@ export default function ProfileEditModal({
             </div>
           </div>
 
+          {/* Expériences professionnelles détaillées */}
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-medium">Mes trois derniers emplois *</h3>
+              <p className="text-xs text-gray-500">Tous les champs sont requis pour permettre la vérification.</p>
+            </div>
+            <div className="space-y-4">
+              {experiences.map((experience, index) => {
+                const hasData = Boolean(
+                  (experience.title && experience.title.trim()) ||
+                  (experience.companyName && experience.companyName.trim()) ||
+                  (experience.location && experience.location.trim()) ||
+                  (experience.startDate && experience.startDate.trim()) ||
+                  (experience.endDate && experience.endDate.trim()) ||
+                  (experience.description && experience.description.trim()) ||
+                  (experience.contactName && experience.contactName.trim()) ||
+                  (experience.contactRole && experience.contactRole.trim()) ||
+                  (experience.contactEmail && experience.contactEmail.trim()) ||
+                  (experience.contactPhone && experience.contactPhone.trim())
+                );
+
+                return (
+                  <div key={experience.id ?? `experience-${index}`} className="rounded-lg border border-gray-200 p-4 space-y-4">
+                    <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+                      <div>
+                        <h4 className="text-base font-semibold">Expérience {index + 1}</h4>
+                        <p className="text-xs text-gray-500">Indiquez le poste occupé et les coordonnées d'un référent.</p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => resetExperience(index)}
+                        disabled={!hasData}
+                      >
+                        Réinitialiser
+                      </Button>
+                    </div>
+
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div>
+                        <Label>Poste occupé *</Label>
+                        <Input
+                          value={experience.title}
+                          onChange={(event) => handleExperienceChange(index, 'title', event.target.value)}
+                          placeholder="Chef de rang, Manager, ..."
+                        />
+                      </div>
+                      <div>
+                        <Label>Entreprise *</Label>
+                        <Input
+                          value={experience.companyName}
+                          onChange={(event) => handleExperienceChange(index, 'companyName', event.target.value)}
+                          placeholder="Nom de l'établissement"
+                        />
+                      </div>
+                      <div>
+                        <Label>Ville / Lieu</Label>
+                        <Input
+                          value={experience.location}
+                          onChange={(event) => handleExperienceChange(index, 'location', event.target.value)}
+                          placeholder="Ajaccio, Corse"
+                        />
+                      </div>
+                      <div className="grid gap-4 md:grid-cols-2">
+                        <div>
+                          <Label>Date de début *</Label>
+                          <Input
+                            type="date"
+                            value={experience.startDate}
+                            onChange={(event) => handleExperienceChange(index, 'startDate', event.target.value)}
+                          />
+                        </div>
+                        <div>
+                          <Label>Date de fin</Label>
+                          <Input
+                            type="date"
+                            value={experience.endDate}
+                            onChange={(event) => handleExperienceChange(index, 'endDate', event.target.value)}
+                          />
+                          <p className="text-xs text-gray-500 mt-1">Laissez vide si vous occupez toujours ce poste.</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div>
+                        <Label>Missions principales</Label>
+                        <Textarea
+                          value={experience.description}
+                          onChange={(event) => handleExperienceChange(index, 'description', event.target.value)}
+                          placeholder="Décrivez brièvement vos responsabilités..."
+                          rows={3}
+                        />
+                      </div>
+
+                      <div className="grid gap-4 md:grid-cols-2">
+                        <div>
+                          <Label>Nom du référent *</Label>
+                          <Input
+                            value={experience.contactName}
+                            onChange={(event) => handleExperienceChange(index, 'contactName', event.target.value)}
+                            placeholder="Nom et prénom"
+                          />
+                        </div>
+                        <div>
+                          <Label>Fonction du référent</Label>
+                          <Input
+                            value={experience.contactRole}
+                            onChange={(event) => handleExperienceChange(index, 'contactRole', event.target.value)}
+                            placeholder="Directeur, Responsable RH..."
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid gap-4 md:grid-cols-2">
+                        <div>
+                          <Label>Email du référent *</Label>
+                          <Input
+                            type="email"
+                            value={experience.contactEmail}
+                            onChange={(event) => handleExperienceChange(index, 'contactEmail', event.target.value)}
+                            placeholder="contact@exemple.com"
+                          />
+                        </div>
+                        <div>
+                          <Label>Téléphone du référent *</Label>
+                          <Input
+                            value={experience.contactPhone}
+                            onChange={(event) => handleExperienceChange(index, 'contactPhone', event.target.value)}
+                            placeholder="06 01 02 03 04"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Upload CV */}
           <div className="space-y-4">
             <h3 className="text-lg font-medium">CV</h3>
@@ -338,4 +659,3 @@ export default function ProfileEditModal({
     </Dialog>
   );
 }
-

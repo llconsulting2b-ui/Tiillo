@@ -13,7 +13,7 @@ export default function Footer() {
             <div className="flex items-center mb-4">
               <div className="relative w-36 h-12">
                 <Image 
-                  src="/logo-tiillo.png"
+                  src="/logo-tiillo-white.png"
                   alt="Tiillo Logo"
                   fill
                   style={{ objectFit: 'contain' }}

@@ -17,6 +17,7 @@ import AdvancedAccommodationManagement from '@/components/ui/advanced-accommodat
 import MediaLibrary from '@/components/ui/media-library';
 import JobKitManager from '@/components/ui/job-kit-manager';
 import ProfileBrandingManager from '@/components/ui/profile-branding-manager';
+import ApplicationDetailModal from '@/components/ui/application-detail-modal';
 import { 
   Building, 
   Users, 
@@ -83,6 +84,8 @@ function CandidaturesMessagerieTab({ userSession }: EstablishmentDashboardProps)
   const [filterStatus, setFilterStatus] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isApplicationModalOpen, setIsApplicationModalOpen] = useState(false);
+  const [applicationForModal, setApplicationForModal] = useState<any | null>(null);
 
   useEffect(() => {
     loadApplicationsAndConversations();
@@ -119,15 +122,22 @@ function CandidaturesMessagerieTab({ userSession }: EstablishmentDashboardProps)
     }
   };
 
-  const handleApplicationAction = async (applicationId: string, action: string, feedback?: string) => {
+  const handleApplicationAction = async (
+    applicationId: string,
+    action: string,
+    options: { feedback?: string; interviewDate?: string; interviewLocation?: string; interviewNotes?: string } = {}
+  ) => {
     try {
       const response = await fetch(`/api/job-applications/${applicationId}/response`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           status: action, // 'accepted', 'rejected', 'interview'
-          feedback,
-          recruiterId: userSession.id
+          feedback: options.feedback,
+          recruiterId: userSession.id,
+          interviewDate: options.interviewDate,
+          interviewLocation: options.interviewLocation,
+          interviewNotes: options.interviewNotes,
         })
       });
 
@@ -254,6 +264,16 @@ function CandidaturesMessagerieTab({ userSession }: EstablishmentDashboardProps)
     setSelectedConversation(conversation);
     setActiveSubTab('messagerie');
     await loadMessages(conversation.id);
+  };
+
+  const openApplicationModal = (application: any) => {
+    setApplicationForModal(application);
+    setIsApplicationModalOpen(true);
+  };
+
+  const closeApplicationModal = () => {
+    setIsApplicationModalOpen(false);
+    setApplicationForModal(null);
   };
 
   const sendMessage = async () => {
@@ -434,11 +454,11 @@ function CandidaturesMessagerieTab({ userSession }: EstablishmentDashboardProps)
                               <div className="flex space-x-2">
                                 <Button
                                   size="sm"
-                                  onClick={() => handleApplicationAction(application.id, 'interview')}
+                                  onClick={() => openApplicationModal(application)}
                                   className="bg-blue-600 hover:bg-blue-700"
                                 >
                                   <Calendar className="w-4 h-4 mr-1" />
-                                  Entretien
+                                  Programmer entretien
                                 </Button>
                                 <Button
                                   size="sm"
@@ -453,7 +473,39 @@ function CandidaturesMessagerieTab({ userSession }: EstablishmentDashboardProps)
                                   variant="destructive"
                                   onClick={() => {
                                     const feedback = prompt('Raison du refus (optionnel):');
-                                    handleApplicationAction(application.id, 'rejected', feedback || undefined);
+                                    handleApplicationAction(application.id, 'rejected', { feedback: feedback || undefined });
+                                  }}
+                                >
+                                  <ThumbsDown className="w-4 h-4 mr-1" />
+                                  Refuser
+                                </Button>
+                              </div>
+                            )}
+
+                            {application.status === 'interview' && (
+                              <div className="flex space-x-2">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => openApplicationModal(application)}
+                                >
+                                  <Eye className="w-4 h-4 mr-1" />
+                                  Détails entretien
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  onClick={() => handleApplicationAction(application.id, 'accepted')}
+                                  className="bg-green-600 hover:bg-green-700"
+                                >
+                                  <ThumbsUp className="w-4 h-4 mr-1" />
+                                  Accepter
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="destructive"
+                                  onClick={() => {
+                                    const feedback = prompt('Raison du refus (optionnel):');
+                                    handleApplicationAction(application.id, 'rejected', { feedback: feedback || undefined });
                                   }}
                                 >
                                   <ThumbsDown className="w-4 h-4 mr-1" />
@@ -650,6 +702,14 @@ function CandidaturesMessagerieTab({ userSession }: EstablishmentDashboardProps)
               </div>
             </TabsContent>
           </Tabs>
+
+          <ApplicationDetailModal
+            isOpen={isApplicationModalOpen}
+            onClose={closeApplicationModal}
+            application={applicationForModal}
+            onStatusUpdate={() => loadApplicationsAndConversations({ preserveSelection: true })}
+            userSession={userSession}
+          />
         </CardContent>
       </Card>
     </div>

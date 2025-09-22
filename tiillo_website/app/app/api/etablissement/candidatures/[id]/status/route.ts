@@ -27,16 +27,18 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
       );
     }
 
+    const interviewDateValue =
+      status === 'interview' && interviewDate ? new Date(interviewDate) : null;
+
     // Mettre à jour la candidature
     const updatedApplication = await prisma.jobApplication.update({
       where: { id },
       data: {
         status,
         respondedAt: status !== 'pending' ? new Date() : null,
-        // Si on ajoute des champs pour l'entretien plus tard
-        // interviewDate: status === 'interview' ? new Date(interviewDate) : null,
-        // interviewLocation,
-        // notes
+        interviewDate: interviewDateValue,
+        interviewLocation: status === 'interview' ? interviewLocation || null : null,
+        interviewNotes: notes || null,
       },
       include: {
         candidate: {
@@ -71,10 +73,10 @@ export async function PUT(request: NextRequest, { params }: { params: { id: stri
       };
     }
 
-    return NextResponse.json({ 
+    return NextResponse.json({
       application: updatedApplication,
       contractPreFill,
-      message: `Candidature ${getStatusText(status)} avec succès` 
+      message: `Candidature ${getStatusText(status)} avec succès`
     });
   } catch (error) {
     console.error('Erreur lors de la mise à jour du statut:', error);
@@ -95,4 +97,3 @@ function getStatusText(status: string): string {
     default: return 'mise à jour';
   }
 }
-

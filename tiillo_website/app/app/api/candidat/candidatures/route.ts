@@ -59,6 +59,9 @@ export async function GET(request: NextRequest) {
       id: app.id,
       status: app.status,
       appliedAt: app.appliedAt,
+      interviewDate: app.interviewDate,
+      interviewLocation: app.interviewLocation,
+      interviewNotes: app.interviewNotes,
       jobOffer: {
         id: app.jobOffer.id,
         title: app.jobOffer.title,

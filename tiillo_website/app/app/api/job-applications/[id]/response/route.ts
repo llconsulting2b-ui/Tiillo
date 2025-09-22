@@ -9,7 +9,7 @@ export async function POST(
   { params }: { params: { id: string } }
 ) {
   try {
-    const { status, feedback, recruiterId } = await request.json();
+    const { status, feedback, recruiterId, interviewDate, interviewLocation, interviewNotes } = await request.json();
     const applicationId = params.id;
 
     if (!applicationId || !status || !recruiterId) {
@@ -46,7 +46,15 @@ export async function POST(
       data: {
         status,
         respondedAt: new Date(),
-        ...(feedback && { 
+        interviewDate:
+          status === 'interview' && interviewDate
+            ? new Date(interviewDate)
+            : status === 'interview'
+            ? application.interviewDate
+            : null,
+        interviewLocation: status === 'interview' ? interviewLocation || application.interviewLocation || null : null,
+        interviewNotes: interviewNotes || null,
+        ...(feedback && {
           // Stocker le feedback dans un champ notes si disponible
           // ou l'ajouter aux données JSON
         })

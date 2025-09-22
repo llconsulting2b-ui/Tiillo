@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,8 @@ import ProfileEditModal from '@/components/ui/profile-edit-modal';
 import DetailedJobOfferCard from '@/components/ui/detailed-job-offer-card';
 import EstablishmentGroupCard from '@/components/ui/establishment-group-card';
 import TopMatchesFeed from '@/components/ui/top-matches-feed';
+import EstablishmentNewsFeed from '@/components/ui/establishment-news-feed';
+import type { JobFeedOffer } from '@/components/ui/job-feed-card';
 import { 
   User, 
   Briefcase, 
@@ -51,17 +53,37 @@ interface UserSession {
   type: string;
 }
 
+interface CandidateExperiencePreview {
+  id?: string;
+  title?: string;
+  companyName?: string;
+  location?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  description?: string | null;
+  contactName?: string | null;
+  contactRole?: string | null;
+  contactEmail?: string | null;
+  contactPhone?: string | null;
+}
+
 interface CandidateProfile {
-  id: string;
-  phone: string;
-  city: string;
-  experience: string;
-  desiredPositions: string[];
-  skills: string[];
+  id?: string;
+  phone?: string | null;
+  city?: string | null;
+  experience?: string | null;
+  availability?: string | null;
+  desiredPositions?: string[];
+  skills?: string[];
   isVerified: boolean;
-  isActive: boolean;
-  rating: number;
-  totalReviews: number;
+  isActive?: boolean;
+  rating?: number;
+  totalReviews?: number;
+  user?: {
+    firstName?: string;
+    lastName?: string;
+  };
+  experiences?: CandidateExperiencePreview[];
 }
 
 interface JobOffer {
@@ -141,6 +163,23 @@ interface EstablishmentGroup {
   highestScore: number;
   mostRecentDate: string;
   hasUrgentOffer: boolean;
+}
+
+interface NewsFeedItem {
+  job: {
+    id: string;
+    title: string;
+    position: string;
+    location: string;
+    contractType: string;
+    createdAt: string;
+    isUrgent?: boolean;
+    matchScore?: number | null;
+    benefits?: string[];
+    includesAccommodation?: boolean;
+  };
+  establishment: JobFeedOffer['establishment'];
+  offer?: JobFeedOffer;
 }
 
 interface JobApplication {
@@ -246,7 +285,11 @@ export default function CandidateDashboard() {
       const profileResponse = await fetch(`/api/candidat/profil/${userId}`);
       if (profileResponse.ok) {
         const profileData = await profileResponse.json();
-        setProfile(profileData.profile);
+        setProfile({
+          ...profileData.profile,
+          isVerified: Boolean(profileData.profile?.isVerified),
+          experiences: profileData.experiences || [],
+        });
       }
 
       // Charger les groupes d'établissements avec offres détaillées
@@ -347,6 +390,17 @@ export default function CandidateDashboard() {
       case 'rejected': return 'bg-red-400';
       default: return 'bg-gray-500';
     }
+  };
+
+  const formatExperienceDateRange = (start?: string | null, end?: string | null) => {
+    if (!start && !end) {
+      return 'Dates non renseignées';
+    }
+
+    const formatter = new Intl.DateTimeFormat('fr-FR', { month: 'short', year: 'numeric' });
+    const startLabel = start ? formatter.format(new Date(start)) : 'Début inconnu';
+    const endLabel = end ? formatter.format(new Date(end)) : 'En cours';
+    return `${startLabel} – ${endLabel}`;
   };
 
   const getContractStatusText = (status: string) => {
@@ -452,6 +506,35 @@ export default function CandidateDashboard() {
     }
     toast.success(`Établissement ${match.establishment.companyName} mis en évidence !`);
   };
+
+  const newsItems = useMemo<NewsFeedItem[]>(() => {
+    return establishmentGroups
+      .flatMap((group) =>
+        group.offers.map((offer) => ({
+          offer: {
+            ...offer,
+            createdAt: new Date(offer.createdAt).toISOString(),
+            establishment: offer.establishment,
+          } as JobFeedOffer,
+          job: {
+            id: offer.id,
+            title: offer.title,
+            position: offer.position,
+            location: offer.location,
+            contractType: offer.contractType,
+            createdAt: new Date(offer.createdAt).toISOString(),
+            isUrgent: offer.isUrgent,
+            matchScore: offer.matchScore ?? null,
+            benefits: offer.benefits,
+            includesAccommodation: offer.includesAccommodation || group.establishment.hasAccommodation,
+          },
+          establishment: offer.establishment,
+          offer,
+        }))
+      )
+      .sort((a, b) => new Date(b.job.createdAt).getTime() - new Date(a.job.createdAt).getTime())
+      .slice(0, 20);
+  }, [establishmentGroups]);
 
   const filteredEstablishmentGroups = establishmentGroups.filter(group => {
     // Filtrer par recherche textuelle
@@ -745,6 +828,14 @@ export default function CandidateDashboard() {
                   />
                 )}
 
+                <EstablishmentNewsFeed
+                  news={newsItems}
+                  onApply={handleApplyToJob}
+                  onLike={handleLikeJob}
+                  onShare={handleShareJob}
+                  likedJobs={likedJobs}
+                />
+
                 {/* Establishment Groups Feed */}
                 {filteredEstablishmentGroups.length === 0 ? (
                   <Card>
@@ -931,6 +1022,40 @@ export default function CandidateDashboard() {
                               </span>
                             </div>
                           </div>
+                        </div>
+
+                        <div className="space-y-3">
+                          <h4 className="font-medium">Derniers emplois déclarés</h4>
+                          {profile.experiences && profile.experiences.length > 0 ? (
+                            <div className="space-y-3">
+                              {profile.experiences.map((experience, index) => (
+                                <div
+                                  key={experience.id ?? `experience-${index}`}
+                                  className="rounded-md border border-gray-200 bg-white p-4"
+                                >
+                                  <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+                                    <div>
+                                      <p className="font-semibold text-gray-900">{experience.title || 'Poste non renseigné'}</p>
+                                      <p className="text-sm text-gray-600">{experience.companyName || 'Entreprise non renseignée'}</p>
+                                    </div>
+                                    <Badge variant="outline">{formatExperienceDateRange(experience.startDate, experience.endDate)}</Badge>
+                                  </div>
+                                  {experience.location && (
+                                    <p className="text-sm text-gray-500 mt-1">Lieu : {experience.location}</p>
+                                  )}
+                                  <p className="text-xs text-gray-500 mt-2">
+                                    Contact : {experience.contactName || '—'}
+                                    {experience.contactRole ? ` • ${experience.contactRole}` : ''}
+                                  </p>
+                                  <p className="text-xs text-gray-500">
+                                    Email : {experience.contactEmail || '—'} • Téléphone : {experience.contactPhone || '—'}
+                                  </p>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <p className="text-sm text-gray-500">Ajoutez vos trois dernières expériences pour accélérer la vérification de votre CV.</p>
+                          )}
                         </div>
 
                         <Button 

@@ -1,8 +1,7 @@
 
-
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -31,9 +30,14 @@ interface JobApplication {
   message?: string;
   status: string;
   appliedAt: string;
+  interviewDate?: string | null;
+  interviewLocation?: string | null;
+  interviewNotes?: string | null;
   candidate: {
     id: string;
-    name: string;
+    name?: string | null;
+    firstName?: string | null;
+    lastName?: string | null;
     email: string;
     candidateProfile?: {
       phone?: string;
@@ -74,11 +78,26 @@ export default function ApplicationDetailModal({
   userSession 
 }: ApplicationDetailModalProps) {
   const [isUpdating, setIsUpdating] = useState(false);
-  const [notes, setNotes] = useState('');
-  const [interviewDate, setInterviewDate] = useState('');
-  const [interviewLocation, setInterviewLocation] = useState('');
+  const [notes, setNotes] = useState(application?.interviewNotes || '');
+  const [interviewDate, setInterviewDate] = useState(
+    application?.interviewDate ? new Date(application.interviewDate).toISOString().slice(0, 16) : ''
+  );
+  const [interviewLocation, setInterviewLocation] = useState(application?.interviewLocation || '');
+
+  useEffect(() => {
+    setNotes(application?.interviewNotes || '');
+    setInterviewLocation(application?.interviewLocation || '');
+    setInterviewDate(
+      application?.interviewDate ? new Date(application.interviewDate).toISOString().slice(0, 16) : ''
+    );
+  }, [application?.id]);
 
   if (!application) return null;
+
+  const candidateName =
+    application.candidate.name ||
+    [application.candidate.firstName, application.candidate.lastName].filter(Boolean).join(' ') ||
+    'Candidat';
 
   const handleStatusChange = async (newStatus: string) => {
     setIsUpdating(true);
@@ -102,7 +121,17 @@ export default function ApplicationDetailModal({
         if (newStatus === 'accepted' && data.contractPreFill) {
           toast.info('Vous pouvez maintenant créer un contrat pour ce candidat dans l\'onglet Contrats');
         }
-        
+
+        if (newStatus === 'interview' && data.application) {
+          setNotes(data.application.interviewNotes || '');
+          setInterviewLocation(data.application.interviewLocation || '');
+          setInterviewDate(
+            data.application.interviewDate
+              ? new Date(data.application.interviewDate).toISOString().slice(0, 16)
+              : ''
+          );
+        }
+
         onStatusUpdate();
         onClose();
       } else {
@@ -126,7 +155,7 @@ export default function ApplicationDetailModal({
           recruiterId: userSession.id,
           jobOfferId: application.jobOffer.id,
           subject: `Candidature - ${application.jobOffer.title}`,
-          initialMessage: `Bonjour ${application.candidate.name}, nous avons bien reçu votre candidature pour le poste de ${application.jobOffer.title}.`
+          initialMessage: `Bonjour ${candidateName}, nous avons bien reçu votre candidature pour le poste de ${application.jobOffer.title}.`
         })
       });
 
@@ -171,11 +200,11 @@ export default function ApplicationDetailModal({
           <DialogTitle className="flex items-center gap-3">
             <Avatar className="w-12 h-12">
               <AvatarFallback>
-                {application.candidate.name.charAt(0)}
+                {candidateName.charAt(0)}
               </AvatarFallback>
             </Avatar>
             <div>
-              <h3 className="text-xl font-semibold">{application.candidate.name}</h3>
+              <h3 className="text-xl font-semibold">{candidateName}</h3>
               <p className="text-sm text-gray-600">{application.jobOffer.title}</p>
             </div>
           </DialogTitle>
@@ -405,6 +434,31 @@ export default function ApplicationDetailModal({
                 Entretien programmé
               </h4>
               
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <Label>Date programmée</Label>
+                  <p className="text-sm text-gray-700">
+                    {application.interviewDate
+                      ? new Date(application.interviewDate).toLocaleString('fr-FR')
+                      : 'À planifier'}
+                  </p>
+                </div>
+                <div>
+                  <Label>Lieu / Modalité</Label>
+                  <p className="text-sm text-gray-700">
+                    {application.interviewLocation || 'À définir'}
+                  </p>
+                </div>
+                {application.interviewNotes && (
+                  <div className="md:col-span-2">
+                    <Label>Notes</Label>
+                    <p className="text-sm text-gray-700 whitespace-pre-line">
+                      {application.interviewNotes}
+                    </p>
+                  </div>
+                )}
+              </div>
+
               <div className="flex gap-3">
                 <Button 
                   onClick={() => handleStatusChange('accepted')}
@@ -447,4 +501,3 @@ export default function ApplicationDetailModal({
     </Dialog>
   );
 }
-

@@ -35,6 +35,9 @@ export async function GET(
       id: app.id,
       status: app.status,
       appliedAt: app.appliedAt.toISOString(),
+      interviewDate: app.interviewDate ? app.interviewDate.toISOString() : null,
+      interviewLocation: app.interviewLocation,
+      interviewNotes: app.interviewNotes,
       message: app.message,
       jobOffer: {
         id: app.jobOffer.id,

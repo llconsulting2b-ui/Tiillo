@@ -4,8 +4,8 @@ generator client {
 }
 
 datasource db {
-    provider = "postgresql"
-    url      = env("DATABASE_URL")
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
 }
 
 model Account {
@@ -53,6 +53,7 @@ model User {
   completenessScores           CompletenessScore[]  @relation("CompletenessScores")
   complianceDocuments          ComplianceDocument[] @relation("ComplianceDocuments")
   candidateContracts           Contract[]           @relation("CandidateContracts")
+  candidateExperiences         CandidateExperience[] @relation("CandidateExperiences")
   recruiterContracts           Contract[]           @relation("RecruiterContracts")
   contractNotes                ContractNote[]
   candidateConversations       Conversation[]       @relation("CandidateConversations")
@@ -79,36 +80,98 @@ model User {
 }
 
 model CandidateProfile {
-  id               String                      @id @default(cuid())
-  userId           String                      @unique
-  phone            String?
-  dateOfBirth      DateTime?
-  gender           String?
-  address          String?
-  city             String?
-  postalCode       String?
-  experience       String?
-  skills           String[]
-  languages        Json?
-  availability     String?
-  workType         String[]
-  desiredPositions String[]                    // Legacy field - will be migrated to CandidateDesiredPosition
-  desiredSalary    Float?
-  cv               String?
-  isActive         Boolean                     @default(true)
-  isVerified       Boolean                     @default(false)
-  rating           Float?                      @default(0)
-  totalReviews     Int                         @default(0)
-  createdAt        DateTime                    @default(now())
-  updatedAt        DateTime                    @updatedAt
-  user             User                        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  reviews          Review[]                    @relation("CandidateReviews")
+  id                 String                     @id @default(cuid())
+  userId             String                     @unique
+  phone              String?
+  dateOfBirth        DateTime?
+  gender             String?
+  address            String?
+  city               String?
+  postalCode         String?
+  experience         String?
+  skills             String[]
+  languages          Json?
+  availability       String?
+  workType           String[]
+  desiredPositions   String[] // Legacy field - will be migrated to CandidateDesiredPosition
+  desiredSalary      Float?
+  cv                 String?
+  isActive           Boolean                    @default(true)
+  isVerified         Boolean                    @default(false)
+  rating             Float?                     @default(0)
+  totalReviews       Int                        @default(0)
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+  user               User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviews            Review[]                   @relation("CandidateReviews")
   desiredPositionIds CandidateDesiredPosition[] @relation("desiredPositionIds")
 }
 
+enum CandidateExperienceSource {
+  manual
+  tiillo_contract
+  external_reference
+}
+
+enum CandidateExperienceVerificationStatus {
+  pending
+  verified
+  rejected
+}
+
+enum CandidateExperienceContactStatus {
+  not_contacted
+  attempted
+  awaiting_response
+  confirmed
+  refused
+}
+
+model CandidateExperience {
+  id                 String                                @id @default(cuid())
+  candidateId        String
+  contractId         String?
+  title              String
+  companyName        String
+  location           String?
+  startDate          DateTime?
+  endDate            DateTime?
+  description        String?
+  source             CandidateExperienceSource             @default(manual)
+  verificationStatus CandidateExperienceVerificationStatus @default(pending)
+  verificationNotes  String?
+  contactName        String?
+  contactRole        String?
+  contactEmail       String?
+  contactPhone       String?
+  verifiedAt         DateTime?
+  verifiedBy         String?
+  moderatorContactStatus CandidateExperienceContactStatus @default(not_contacted)
+  moderatorContactedAt   DateTime?
+  moderatorFollowUpNotes String?
+  moderatorEvaluationScore Int?
+  moderatorEvaluationComment String?
+  createdAt          DateTime                              @default(now())
+  updatedAt          DateTime                              @updatedAt
+
+  candidate          User                                  @relation("CandidateExperiences", fields: [candidateId], references: [id], onDelete: Cascade)
+  contract           Contract?                             @relation(fields: [contractId], references: [id], onDelete: SetNull)
+
+  @@index([candidateId])
+  @@index([contractId])
+  @@index([verificationStatus])
+}
+
+enum ProfileDraftStatus {
+  published
+  draft
+  submitted
+  rejected
+}
+
 model RecruiterProfile {
-  id                   String              @id @default(cuid())
-  userId               String              @unique
+  id                   String             @id @default(cuid())
+  userId               String             @unique
   companyName          String
   companyType          String
   siret                String?
@@ -120,35 +183,56 @@ model RecruiterProfile {
   description          String?
   logo                 String?
   establishmentPhotos  String[]
-  hasAccommodation     Boolean             @default(false)
+  hasAccommodation     Boolean            @default(false)
   accommodationDetails String?
   accommodationPhotos  String[]
-  hasTransport         Boolean             @default(false)
-  hasMeals             Boolean             @default(false)
-  hasUniform           Boolean             @default(false)
-  hasTraining          Boolean             @default(false)
+  hasTransport         Boolean            @default(false)
+  hasMeals             Boolean            @default(false)
+  hasUniform           Boolean            @default(false)
+  hasTraining          Boolean            @default(false)
   benefits             String[]
   workEnvironment      String?
   teamSize             Int?
   cityInfo             String?
   nearbyAttractions    String[]
   publicTransport      String?
-  siretValidated       Boolean             @default(false)
+  brandSlogan          String?
+  brandPrimaryColor    String?
+  brandSecondaryColor  String?
+  brandAccentColor     String?
+  brandPhotos          String[]
+  teamPhotos           String[]
+  heroImage            String?
+  socialLinks          Json?
+  openingHours         Json?
+  ownerName            String?
+  ownerRole            String?
+  ownerMessage         String?
+  ownerPhoto           String?
+  brandValues          String[]
+  brandStory           String?
+  adminDocuments       Json?
+  draftData            Json?
+  draftStatus          ProfileDraftStatus @default(published)
+  draftFeedback        String?
+  draftUpdatedAt       DateTime?
+  lastPublishedAt      DateTime?
+  siretValidated       Boolean            @default(false)
   siretData            Json?
-  isVerified           Boolean             @default(false)
-  rating               Float?              @default(0)
-  totalReviews         Int                 @default(0)
-  createdAt            DateTime            @default(now())
-  updatedAt            DateTime            @updatedAt
+  isVerified           Boolean            @default(false)
+  rating               Float?             @default(0)
+  totalReviews         Int                @default(0)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
 
-  user                 User                @relation(fields: [userId], references: [id], onDelete: Cascade)
-  reviews              Review[]            @relation("RecruiterReviews")
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviews Review[] @relation("RecruiterReviews")
 }
 
 model JobKit {
-  id                   String           @id @default(cuid())
+  id                   String     @id @default(cuid())
   recruiterId          String
-  position             String           // Legacy field - will be migrated to positionId
+  position             String // Legacy field - will be migrated to positionId
   positionId           String?
   title                String
   description          String?
@@ -166,15 +250,15 @@ model JobKit {
   requiredEquipment    String[]
   trainingProvided     String?
   careerProgression    String?
-  mentorship           Boolean          @default(false)
+  mentorship           Boolean    @default(false)
   seasonalRequirements String?
   languageRequirements String[]
-  isActive             Boolean          @default(true)
-  isTemplate           Boolean          @default(false)
-  createdAt            DateTime         @default(now())
-  updatedAt            DateTime         @updatedAt
-  recruiter            User             @relation("RecruiterJobKits", fields: [recruiterId], references: [id], onDelete: Cascade, map: "JobKit_recruiter_fkey")
-  positionRef          Position?        @relation(fields: [positionId], references: [id])
+  isActive             Boolean    @default(true)
+  isTemplate           Boolean    @default(false)
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime   @updatedAt
+  recruiter            User       @relation("RecruiterJobKits", fields: [recruiterId], references: [id], onDelete: Cascade, map: "JobKit_recruiter_fkey")
+  positionRef          Position?  @relation(fields: [positionId], references: [id])
   jobOffers            JobOffer[]
 
   @@index([recruiterId, position])
@@ -182,204 +266,204 @@ model JobKit {
 }
 
 model AccommodationUnit {
-  id                 String                  @id @default(cuid())
-  recruiterId        String
-  name               String
-  type               String                  // appartement, maison, villa, chambre, studio
-  capacity           Int
-  photos             String[]                // Photos générales de l'hébergement
-  description        String?
-  surface            Int?
-  address            String?
-  distanceFromWork   Int?
-  transportInfo      String?
-  isAvailable        Boolean                 @default(true)
-  monthlyRent        Float?
-  deposit            Float?
-  minStayMonths      Int?
-  maxStayMonths      Int?
-  availableFrom      DateTime?
-  availableUntil     DateTime?
-  
+  id               String    @id @default(cuid())
+  recruiterId      String
+  name             String
+  type             String // appartement, maison, villa, chambre, studio
+  capacity         Int
+  photos           String[] // Photos générales de l'hébergement
+  description      String?
+  surface          Int?
+  address          String?
+  distanceFromWork Int?
+  transportInfo    String?
+  isAvailable      Boolean   @default(true)
+  monthlyRent      Float?
+  deposit          Float?
+  minStayMonths    Int?
+  maxStayMonths    Int?
+  availableFrom    DateTime?
+  availableUntil   DateTime?
+
   // Nouvelles propriétés pour le système complexe
-  numberOfRooms      Int?                    // Nombre de chambres (null pour types simples)
-  hasCommonArea      Boolean                 @default(false)
-  
+  numberOfRooms Int? // Nombre de chambres (null pour types simples)
+  hasCommonArea Boolean @default(false)
+
   // Équipements généraux (hérités de l'ancien système)
-  hasKitchen         Boolean                 @default(false)
-  hasPrivateBathroom Boolean                 @default(false)
-  hasWifi            Boolean                 @default(true)
-  hasAirConditioning Boolean                 @default(false)
-  hasHeating         Boolean                 @default(true)
-  hasBalcony         Boolean                 @default(false)
-  hasParking         Boolean                 @default(false)
-  cleaningIncluded   Boolean                 @default(false)
-  linensProvided     Boolean                 @default(false)
-  utilitiesIncluded  Boolean                 @default(true)
-  smokingAllowed     Boolean                 @default(false)
-  petsAllowed        Boolean                 @default(false)
-  guestsAllowed      Boolean                 @default(false)
-  
-  createdAt          DateTime                @default(now())
-  updatedAt          DateTime                @updatedAt
-  
+  hasKitchen         Boolean @default(false)
+  hasPrivateBathroom Boolean @default(false)
+  hasWifi            Boolean @default(true)
+  hasAirConditioning Boolean @default(false)
+  hasHeating         Boolean @default(true)
+  hasBalcony         Boolean @default(false)
+  hasParking         Boolean @default(false)
+  cleaningIncluded   Boolean @default(false)
+  linensProvided     Boolean @default(false)
+  utilitiesIncluded  Boolean @default(true)
+  smokingAllowed     Boolean @default(false)
+  petsAllowed        Boolean @default(false)
+  guestsAllowed      Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
   // Relations
-  recruiter          User                    @relation("RecruiterAccommodations", fields: [recruiterId], references: [id], onDelete: Cascade, map: "AccommodationUnit_recruiter_fkey")
-  rooms              AccommodationRoom[]     @relation("AccommodationRooms")
-  commonArea         AccommodationCommonArea? @relation("AccommodationCommonArea")
-  otherSpaces        AccommodationOtherSpace[] @relation("AccommodationOtherSpaces")
+  recruiter   User                      @relation("RecruiterAccommodations", fields: [recruiterId], references: [id], onDelete: Cascade, map: "AccommodationUnit_recruiter_fkey")
+  rooms       AccommodationRoom[]       @relation("AccommodationRooms")
+  commonArea  AccommodationCommonArea?  @relation("AccommodationCommonArea")
+  otherSpaces AccommodationOtherSpace[] @relation("AccommodationOtherSpaces")
 
   @@index([recruiterId, type, isAvailable])
 }
 
 model AccommodationRoom {
-  id                    String                @id @default(cuid())
-  accommodationId       String
-  name                  String                @default("Chambre")
-  roomNumber            Int
-  photos                String[]              // Photos spécifiques à cette chambre
-  description           String?
-  
+  id              String   @id @default(cuid())
+  accommodationId String
+  name            String   @default("Chambre")
+  roomNumber      Int
+  photos          String[] // Photos spécifiques à cette chambre
+  description     String?
+
   // Équipements de couchage
-  singleBed             Int                   @default(0)
-  doubleBed             Int                   @default(0)
-  queenBed              Int                   @default(0)
-  kingBed               Int                   @default(0)
-  twinBeds              Int                   @default(0)
-  bunkBed               Int                   @default(0)
-  sofaBed               Int                   @default(0)
-  babyBed               Int                   @default(0)
-  extraMattress         Int                   @default(0)
-  
+  singleBed     Int @default(0)
+  doubleBed     Int @default(0)
+  queenBed      Int @default(0)
+  kingBed       Int @default(0)
+  twinBeds      Int @default(0)
+  bunkBed       Int @default(0)
+  sofaBed       Int @default(0)
+  babyBed       Int @default(0)
+  extraMattress Int @default(0)
+
   // Confort général
-  airConditioning       Boolean               @default(false)
-  fan                   Boolean               @default(false)
-  floorHeating          Boolean               @default(false)
-  radiator              Boolean               @default(false)
-  extraBedding          Boolean               @default(false)
-  blackoutCurtains      Boolean               @default(false)
-  safe                  Boolean               @default(false)
-  desk                  Boolean               @default(false)
-  armchair              Boolean               @default(false)
-  coffeeTable           Boolean               @default(false)
-  bedsideLamp           Boolean               @default(false)
-  closet                Boolean               @default(false)
-  hangingRail           Boolean               @default(false)
-  mirror                Boolean               @default(false)
-  alarmClock            Boolean               @default(false)
-  
+  airConditioning  Boolean @default(false)
+  fan              Boolean @default(false)
+  floorHeating     Boolean @default(false)
+  radiator         Boolean @default(false)
+  extraBedding     Boolean @default(false)
+  blackoutCurtains Boolean @default(false)
+  safe             Boolean @default(false)
+  desk             Boolean @default(false)
+  armchair         Boolean @default(false)
+  coffeeTable      Boolean @default(false)
+  bedsideLamp      Boolean @default(false)
+  closet           Boolean @default(false)
+  hangingRail      Boolean @default(false)
+  mirror           Boolean @default(false)
+  alarmClock       Boolean @default(false)
+
   // Salle de bain
-  privateBathroom       Boolean               @default(false)
-  shower                Boolean               @default(false)
-  bathtub               Boolean               @default(false)
-  jacuzziBathtub        Boolean               @default(false)
-  washbasin             Boolean               @default(false)
-  toilet                Boolean               @default(false)
-  hairDryer             Boolean               @default(false)
-  magnifyingMirror      Boolean               @default(false)
-  towels                Boolean               @default(false)
-  bathrobes             Boolean               @default(false)
-  toiletries            Boolean               @default(false)
-  
+  privateBathroom  Boolean @default(false)
+  shower           Boolean @default(false)
+  bathtub          Boolean @default(false)
+  jacuzziBathtub   Boolean @default(false)
+  washbasin        Boolean @default(false)
+  toilet           Boolean @default(false)
+  hairDryer        Boolean @default(false)
+  magnifyingMirror Boolean @default(false)
+  towels           Boolean @default(false)
+  bathrobes        Boolean @default(false)
+  toiletries       Boolean @default(false)
+
   // Multimédia & technologie
-  television            Boolean               @default(false)
-  smartTV               Boolean               @default(false)
-  landlinePhone         Boolean               @default(false)
-  wifi                  Boolean               @default(true)
-  bluetoothSpeaker      Boolean               @default(false)
-  usbOutlets            Boolean               @default(false)
-  wirelessCharger       Boolean               @default(false)
-  
+  television       Boolean @default(false)
+  smartTV          Boolean @default(false)
+  landlinePhone    Boolean @default(false)
+  wifi             Boolean @default(true)
+  bluetoothSpeaker Boolean @default(false)
+  usbOutlets       Boolean @default(false)
+  wirelessCharger  Boolean @default(false)
+
   // Équipements de restauration
-  miniBar               Boolean               @default(false)
-  refrigerator          Boolean               @default(false)
-  kettle                Boolean               @default(false)
-  coffeemaker           Boolean               @default(false)
-  teaCoffeeProvided     Boolean               @default(false)
-  basicDishware         Boolean               @default(false)
-  microwave             Boolean               @default(false)
-  
+  miniBar           Boolean @default(false)
+  refrigerator      Boolean @default(false)
+  kettle            Boolean @default(false)
+  coffeemaker       Boolean @default(false)
+  teaCoffeeProvided Boolean @default(false)
+  basicDishware     Boolean @default(false)
+  microwave         Boolean @default(false)
+
   // Sécurité
-  smokeDetector         Boolean               @default(false)
-  carbonMonoxideDetector Boolean              @default(false)
-  fireExtinguisher      Boolean               @default(false)
-  electronicLock        Boolean               @default(false)
-  doorPeephole          Boolean               @default(false)
-  securityChain         Boolean               @default(false)
-  
+  smokeDetector          Boolean @default(false)
+  carbonMonoxideDetector Boolean @default(false)
+  fireExtinguisher       Boolean @default(false)
+  electronicLock         Boolean @default(false)
+  doorPeephole           Boolean @default(false)
+  securityChain          Boolean @default(false)
+
   // Options premium/luxe
-  privateBalcony        Boolean               @default(false)
-  seaView               Boolean               @default(false)
-  mountainView          Boolean               @default(false)
-  gardenView            Boolean               @default(false)
-  privatePool           Boolean               @default(false)
-  privateSauna          Boolean               @default(false)
-  fireplace             Boolean               @default(false)
-  library               Boolean               @default(false)
-  artworks              Boolean               @default(false)
-  butlerService         Boolean               @default(false)
-  
-  createdAt             DateTime              @default(now())
-  updatedAt             DateTime              @updatedAt
-  accommodation         AccommodationUnit     @relation("AccommodationRooms", fields: [accommodationId], references: [id], onDelete: Cascade)
+  privateBalcony Boolean @default(false)
+  seaView        Boolean @default(false)
+  mountainView   Boolean @default(false)
+  gardenView     Boolean @default(false)
+  privatePool    Boolean @default(false)
+  privateSauna   Boolean @default(false)
+  fireplace      Boolean @default(false)
+  library        Boolean @default(false)
+  artworks       Boolean @default(false)
+  butlerService  Boolean @default(false)
+
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  accommodation AccommodationUnit @relation("AccommodationRooms", fields: [accommodationId], references: [id], onDelete: Cascade)
 
   @@index([accommodationId])
 }
 
 model AccommodationCommonArea {
-  id                    String                @id @default(cuid())
-  accommodationId       String                @unique
-  name                  String                @default("Espace commun")
-  photos                String[]
-  description           String?
-  
+  id              String   @id @default(cuid())
+  accommodationId String   @unique
+  name            String   @default("Espace commun")
+  photos          String[]
+  description     String?
+
   // Équipements de l'espace commun
-  livingRoom            Boolean               @default(false)
-  diningRoom            Boolean               @default(false)
-  kitchen               Boolean               @default(false)
-  fullKitchen           Boolean               @default(false)
-  refrigerator          Boolean               @default(false)
-  microwave             Boolean               @default(false)
-  oven                  Boolean               @default(false)
-  dishwasher            Boolean               @default(false)
-  cookingUtensils       Boolean               @default(false)
-  
+  livingRoom      Boolean @default(false)
+  diningRoom      Boolean @default(false)
+  kitchen         Boolean @default(false)
+  fullKitchen     Boolean @default(false)
+  refrigerator    Boolean @default(false)
+  microwave       Boolean @default(false)
+  oven            Boolean @default(false)
+  dishwasher      Boolean @default(false)
+  cookingUtensils Boolean @default(false)
+
   // Confort et divertissement
-  television            Boolean               @default(false)
-  wifi                  Boolean               @default(true)
-  airConditioning       Boolean               @default(false)
-  heating               Boolean               @default(false)
-  fireplace             Boolean               @default(false)
-  soundSystem           Boolean               @default(false)
-  gameConsole           Boolean               @default(false)
-  books                 Boolean               @default(false)
-  boardGames            Boolean               @default(false)
-  
+  television      Boolean @default(false)
+  wifi            Boolean @default(true)
+  airConditioning Boolean @default(false)
+  heating         Boolean @default(false)
+  fireplace       Boolean @default(false)
+  soundSystem     Boolean @default(false)
+  gameConsole     Boolean @default(false)
+  books           Boolean @default(false)
+  boardGames      Boolean @default(false)
+
   // Services
-  washingMachine        Boolean               @default(false)
-  dryer                 Boolean               @default(false)
-  ironingBoard          Boolean               @default(false)
-  cleaningSupplies      Boolean               @default(false)
-  
-  createdAt             DateTime              @default(now())
-  updatedAt             DateTime              @updatedAt
-  accommodation         AccommodationUnit     @relation("AccommodationCommonArea", fields: [accommodationId], references: [id], onDelete: Cascade)
+  washingMachine   Boolean @default(false)
+  dryer            Boolean @default(false)
+  ironingBoard     Boolean @default(false)
+  cleaningSupplies Boolean @default(false)
+
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  accommodation AccommodationUnit @relation("AccommodationCommonArea", fields: [accommodationId], references: [id], onDelete: Cascade)
 }
 
 model AccommodationOtherSpace {
-  id                    String                @id @default(cuid())
-  accommodationId       String
-  name                  String
-  spaceType             String                // "balcony", "terrace", "garden", "pool", "sauna", "gym", etc.
-  photos                String[]
-  description           String?
-  
+  id              String   @id @default(cuid())
+  accommodationId String
+  name            String
+  spaceType       String // "balcony", "terrace", "garden", "pool", "sauna", "gym", etc.
+  photos          String[]
+  description     String?
+
   // Équipements spécifiques selon le type
-  equipment             Json                  // Stockage flexible des équipements selon le type d'espace
-  
-  createdAt             DateTime              @default(now())
-  updatedAt             DateTime              @updatedAt
-  accommodation         AccommodationUnit     @relation("AccommodationOtherSpaces", fields: [accommodationId], references: [id], onDelete: Cascade)
+  equipment Json // Stockage flexible des équipements selon le type d'espace
+
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+  accommodation AccommodationUnit @relation("AccommodationOtherSpaces", fields: [accommodationId], references: [id], onDelete: Cascade)
 
   @@index([accommodationId, spaceType])
 }
@@ -387,7 +471,7 @@ model AccommodationOtherSpace {
 model JobOffer {
   id                         String           @id @default(cuid())
   title                      String
-  position                   String           // Legacy field - will be migrated to positionId
+  position                   String // Legacy field - will be migrated to positionId
   positionId                 String?
   category                   String
   description                String
@@ -429,15 +513,18 @@ model JobOffer {
 }
 
 model JobApplication {
-  id          String    @id @default(cuid())
-  message     String?
-  status      String    @default("pending")
-  appliedAt   DateTime  @default(now())
-  respondedAt DateTime?
-  candidateId String
-  jobOfferId  String
-  candidate   User      @relation(fields: [candidateId], references: [id], onDelete: Cascade)
-  jobOffer    JobOffer  @relation(fields: [jobOfferId], references: [id], onDelete: Cascade)
+  id                String    @id @default(cuid())
+  message           String?
+  status            String    @default("pending")
+  appliedAt         DateTime  @default(now())
+  respondedAt       DateTime?
+  interviewDate     DateTime?
+  interviewLocation String?
+  interviewNotes    String?
+  candidateId       String
+  jobOfferId        String
+  candidate         User      @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  jobOffer          JobOffer  @relation(fields: [jobOfferId], references: [id], onDelete: Cascade)
 
   @@unique([candidateId, jobOfferId])
 }
@@ -576,7 +663,7 @@ model Contract {
   recruiterId          String
   jobOfferId           String?
   title                String
-  position             String              // Legacy field - will be migrated to positionId
+  position             String // Legacy field - will be migrated to positionId
   positionId           String?
   description          String?
   contractType         String
@@ -609,6 +696,7 @@ model Contract {
   conversations        Conversation[]
   evaluations          Evaluation[]
   evaluationReminder   EvaluationReminder?
+  candidateExperiences CandidateExperience[]
 
   @@index([candidateId])
   @@index([recruiterId])
@@ -858,28 +946,28 @@ model TeamMember {
 }
 
 model Position {
-  id                     String                     @id @default(cuid())
-  name                   String                     @unique
-  category               String?                    // ex: "Restauration", "Hôtellerie", "Bar", etc.
-  description            String?
-  isActive               Boolean                    @default(true)
-  createdAt              DateTime                   @default(now())
-  updatedAt              DateTime                   @updatedAt
-  jobOffers              JobOffer[]
-  jobKits                JobKit[]
-  contracts              Contract[]
+  id                        String                     @id @default(cuid())
+  name                      String                     @unique
+  category                  String? // ex: "Restauration", "Hôtellerie", "Bar", etc.
+  description               String?
+  isActive                  Boolean                    @default(true)
+  createdAt                 DateTime                   @default(now())
+  updatedAt                 DateTime                   @updatedAt
+  jobOffers                 JobOffer[]
+  jobKits                   JobKit[]
+  contracts                 Contract[]
   candidateDesiredPositions CandidateDesiredPosition[]
 
   @@index([category])
 }
 
 model CandidateDesiredPosition {
-  id                   String           @id @default(cuid())
-  candidateProfileId   String
-  positionId           String
-  candidateProfile     CandidateProfile @relation("desiredPositionIds", fields: [candidateProfileId], references: [id], onDelete: Cascade)
-  position             Position         @relation(fields: [positionId], references: [id], onDelete: Cascade)
-  
+  id                 String           @id @default(cuid())
+  candidateProfileId String
+  positionId         String
+  candidateProfile   CandidateProfile @relation("desiredPositionIds", fields: [candidateProfileId], references: [id], onDelete: Cascade)
+  position           Position         @relation(fields: [positionId], references: [id], onDelete: Cascade)
+
   @@unique([candidateProfileId, positionId])
   @@index([candidateProfileId])
 }
