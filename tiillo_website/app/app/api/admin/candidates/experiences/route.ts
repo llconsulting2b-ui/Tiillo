@@ -64,7 +64,7 @@ type CandidateVerificationEntry = {
     availability: string | null;
     experienceSummary: string | null;
     skills: string[];
-    languages: Record<string, unknown> | null;
+    languages: string[];
   };
 };
 
@@ -366,7 +366,11 @@ export async function GET() {
           availability: candidate.candidateProfile?.availability ?? null,
           experienceSummary: candidate.candidateProfile?.experience ?? null,
           skills: candidate.candidateProfile?.skills ?? [],
-          languages: candidate.candidateProfile?.languages ?? null,
+          languages: Array.isArray(candidate.candidateProfile?.languages)
+            ? (candidate.candidateProfile!.languages as string[]).filter(
+                (language): language is string => typeof language === 'string'
+              )
+            : [],
         },
       };
     });
